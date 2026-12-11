@@ -35,6 +35,7 @@
                     'Application' => 'Identity, locale and default contact preferences.',
                     'Automation' => 'Master switches for mailbox sync and follow-up dispatch.',
                     'Sending' => 'Global rate limits and permitted sending hours.',
+                    'Mail server' => 'Shared SOGo server details used when team members create their own sender identity.',
                     'Follow-ups' => 'Caps that apply across every campaign.',
                     'Reporting' => 'When daily and weekly reports are generated.',
                     'Compliance' => 'Wording used in outreach footers.',
@@ -44,7 +45,7 @@
                         @foreach ($settings as $key => $setting)
                             @if ($setting['type'] === 'boolean')
                                 <label class="form-check">
-                                    <input type="checkbox" wire:model="values.{{ $key }}">
+                                    <input type="checkbox" wire:model="values.{{ str_replace('.', '_', $key) }}">
                                     <span class="form-check-copy">
                                         <strong>{{ $setting['label'] }}</strong>
                                         @if ($setting['description'])
@@ -53,27 +54,29 @@
                                     </span>
                                 </label>
                             @else
-                                <x-field :label="$setting['label']" :name="'values.'.$key" :hint="$setting['description']">
+                                <x-field :label="$setting['label']" :name="'values.'.str_replace('.', '_', $key)" :hint="$setting['description']">
                                     @if ($setting['type'] === 'integer')
-                                        <input type="number" min="0" class="form-control" wire:model="values.{{ $key }}">
+                                        <input type="number" min="0" class="form-control" wire:model="values.{{ str_replace('.', '_', $key) }}">
                                     @elseif ($setting['type'] === 'time')
-                                        <input type="time" class="form-control" wire:model="values.{{ $key }}">
+                                        <input type="time" class="form-control" wire:model="values.{{ str_replace('.', '_', $key) }}">
+                                    @elseif ($setting['type'] === 'password')
+                                        <input type="password" class="form-control" wire:model="values.{{ str_replace('.', '_', $key) }}" autocomplete="new-password" placeholder="{{ ($setting['configured'] ?? false) ? 'Configured — leave blank to keep' : 'Not configured' }}">
                                     @elseif ($setting['type'] === 'timezone')
-                                        <select class="form-select" wire:model="values.{{ $key }}">
+                                        <select class="form-select" wire:model="values.{{ str_replace('.', '_', $key) }}">
                                             @foreach (timezone_identifiers_list() as $zone)
                                                 <option value="{{ $zone }}">{{ $zone }}</option>
                                             @endforeach
                                         </select>
                                     @elseif ($setting['type'] === 'select')
-                                        <select class="form-select" wire:model="values.{{ $key }}">
+                                        <select class="form-select" wire:model="values.{{ str_replace('.', '_', $key) }}">
                                             @foreach ($weekdays as $value => $label)
                                                 <option value="{{ $value }}">{{ $label }}</option>
                                             @endforeach
                                         </select>
                                     @elseif ($setting['type'] === 'text')
-                                        <textarea rows="3" class="form-textarea" wire:model="values.{{ $key }}"></textarea>
+                                        <textarea rows="3" class="form-textarea" wire:model="values.{{ str_replace('.', '_', $key) }}"></textarea>
                                     @else
-                                        <input type="text" class="form-control" wire:model="values.{{ $key }}">
+                                        <input type="text" class="form-control" wire:model="values.{{ str_replace('.', '_', $key) }}">
                                     @endif
                                 </x-field>
                             @endif

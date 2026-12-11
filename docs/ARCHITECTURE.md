@@ -71,7 +71,8 @@ Core tables:
 
 - `users`, `roles`, `permissions` (Spatie), `application_settings`, `audit_logs`, `activity_logs`
 - `organisations`, `contacts`, `suppressions`
-- `email_accounts`, `email_templates`
+- `email_accounts` (server configuration, credential source and optional owning user),
+  `email_templates`
 - `campaigns`, `campaign_contacts`, `campaign_assignments`
 - `follow_up_rules`, `follow_up_steps`, `scheduled_follow_ups`, `follow_up_attempts`
 - `email_messages`, `email_conversations`, `email_events`
@@ -81,6 +82,7 @@ Key relationships:
 
 ```
 Organisation 1─* Contact 1─* CampaignContact *─1 Campaign
+User 1─* EmailAccount (nullable owner; shared accounts have no owner)
 Campaign *─1 EmailAccount
 Campaign *─1 EmailTemplate (initial)
 Campaign *─1 FollowUpRule 1─* FollowUpStep
@@ -97,21 +99,28 @@ Invariants enforced by services and tests:
 - Incoming messages are de-duplicated by `Message-ID`.
 - Weekly reports are versioned per week; one row is current.
 
-## Sending flow
+## Campaign creation and sending flow
 
-1. A user launches a campaign (`CampaignSendingService::launch`).
-2. Validation: account active, template selected, subject present, recipients exist.
-3. Campaign moves to `sending`; `QueueCampaignEmails` is queued.
-4. The job creates an `EmailMessage` per eligible `CampaignContact` and queues
+1. A user creates a campaign through a three-step Livewire wizard:
+   details → recipients → review. The draft is only created once at least one eligible
+   contact is selected.
+2. Campaign email is sent through the active `EmailAccount` selected in step one. The
+   account must be shared or owned by the acting user. Its SMTP username/password is
+   either the member's own mailbox or the administrator-managed central mailbox
+   (`credential_source = shared`).
+3. A user launches a campaign (`CampaignSendingService::launch`).
+4. Validation: account active, template selected, subject present, recipients exist.
+5. Campaign moves to `sending`; `QueueCampaignEmails` is queued.
+6. The job creates an `EmailMessage` per eligible `CampaignContact` and queues
    `SendEmailMessage`.
-5. `SendEmailMessage` re-loads the message and checks:
+7. `SendEmailMessage` re-loads the message and checks:
    - message still queued (no duplicate send),
    - campaign not paused/cancelled,
    - contact not suppressed/unsubscribed/bounced,
    - sending window and daily/per-minute limits.
-6. On success: status `sent`, `sent_at` recorded, counters refreshed, follow-ups
+8. On success: status `sent`, `sent_at` recorded, counters refreshed, follow-ups
    scheduled from the campaign's rule.
-7. On failure: `failed` or `bounced`, reason stored, follow-ups not scheduled for the
+9. On failure: `failed` or `bounced`, reason stored, follow-ups not scheduled for the
    failed initial message.
 
 ## Response flow
@@ -143,6 +152,14 @@ Invariants enforced by services and tests:
 - Policies in `app/Policies` guard model actions; Livewire components call `authorize`.
 - Visibility scopes (`Campaign::visibleTo`, `Contact::visibleTo`) restrict non-global
   users to owned/assigned records.
+- Email accounts are shared (`user_id` null) or owned by one user. Non-managers can
+  list shared and own identities, create their own identity and test it; they cannot
+  edit, delete or campaign from another member's identity.
+- Identities created against the central mailbox store `credential_source = shared`;
+  changing the central username or password refreshes those identity credentials
+  without exposing the secret to the team member.
+- Outreach Officers can create and launch their own campaigns but only view campaigns
+  and contacts assigned to them.
 - `EnsureUserIsActive` logs out deactivated users on their next request.
 - System Administrator role is locked against permission removal and deletion.
 - Deletes are guarded: sending accounts with campaign/message history, organisations

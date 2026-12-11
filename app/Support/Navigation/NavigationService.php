@@ -19,6 +19,7 @@ class NavigationService
                     ['label' => 'Contacts', 'route' => 'contacts.index', 'icon' => 'users', 'permissions' => ['contacts.view.all', 'contacts.view.assigned'], 'active' => ['contacts.*']],
                     ['label' => 'Organisations', 'route' => 'organisations.index', 'icon' => 'building', 'permissions' => ['organisations.view'], 'active' => ['organisations.*']],
                     ['label' => 'Email templates', 'route' => 'templates.index', 'icon' => 'template', 'permissions' => ['templates.view'], 'active' => ['templates.*']],
+                    ['label' => 'Sending accounts', 'route' => 'email-accounts.index', 'icon' => 'server', 'permissions' => ['email_accounts.view', 'email_accounts.use'], 'active' => ['email-accounts.*']],
                     ['label' => 'Follow-up automation', 'route' => 'follow-ups.index', 'icon' => 'repeat', 'permissions' => ['followups.view'], 'active' => ['follow-ups.*']],
                 ],
             ],
@@ -39,7 +40,6 @@ class NavigationService
             [
                 'label' => 'Administration',
                 'items' => [
-                    ['label' => 'Sending accounts', 'route' => 'email-accounts.index', 'icon' => 'server', 'permissions' => ['email_accounts.view'], 'active' => ['email-accounts.*']],
                     ['label' => 'Users', 'route' => 'users.index', 'icon' => 'user', 'permissions' => ['users.view'], 'active' => ['users.*']],
                     ['label' => 'Roles & permissions', 'route' => 'roles.index', 'icon' => 'key', 'permissions' => ['roles.manage'], 'active' => ['roles.*']],
                     ['label' => 'Application settings', 'route' => 'settings.index', 'icon' => 'settings', 'permissions' => ['settings.view'], 'active' => ['settings.*']],

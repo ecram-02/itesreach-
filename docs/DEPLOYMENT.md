@@ -164,16 +164,33 @@ server {
 Use TLS. Set `SESSION_SECURE_COOKIE=true` in production so session cookies are only
 sent over HTTPS.
 
-## 7. SOGo mail accounts
+## 7. SOGo mail server and sender identities
 
 After logging in as the administrator:
 
-1. Open **Sending accounts → New sending account**.
-2. Enter the SOGo mailbox address, SMTP host/port/encryption and IMAP host/port/folder.
-3. Save, then run **Test SMTP** and **Test IMAP** on the account row.
-4. Only enable the account and attach it to campaigns once both tests pass.
-5. Send a campaign to an internal test address, confirm receipt and reply from that
-   mailbox, then run **Sync now** and verify the reply appears under **Responses**.
+1. Open **Settings → Mail server** and enter the shared SOGo SMTP host/port/encryption,
+   IMAP host/port/encryption and IMAP folder. Save.
+2. Decide the operating model:
+   - **Central mailbox** (recommended when staff should not handle mail passwords):
+     enter the shared SMTP and IMAP usernames/passwords on the same Settings page. Each
+     team member then opens **Sending accounts → Add my sender identity** and sets only
+     their sender email and display name. The central credentials are copied encrypted
+     to the identity and refreshed when the administrator changes them.
+   - **Per-user mailboxes**: leave the central username/password fields blank. Members
+     enter their own mailbox password for the admin-managed host, and their sender email
+     becomes the SMTP/IMAP username.
+   - **One central account without per-user identities**: create it once under
+     **Sending accounts → New sending account**, test both connections and mark it as
+     the default. Shared accounts have no owner and are available to campaign creators.
+3. Run **Test SMTP** and **Test IMAP** on every identity that will send. Only enable
+   and use an identity after both tests pass.
+4. Send a campaign to an internal test address, confirm receipt and reply to it, then
+   run **Sync now** and verify the reply appears under **Responses**.
+
+> The current sender identity is the authenticated mailbox address (`email` is also the
+> SMTP/IMAP username). Sending from an alias or a different From address under a shared
+> login depends on SOGo's sender-authorisation rules and has not been verified. Confirm
+> with the mail administrator before relying on aliases.
 
 > Live SOGo connectivity has not been verified in development. Do not launch a
 > production campaign until the SMTP and IMAP tests pass with real credentials.
@@ -214,6 +231,7 @@ php artisan down --retry=60
 git pull --ff-only
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
+php artisan db:seed --force
 npm ci && npm run build
 php artisan optimize:clear
 php artisan config:cache
@@ -223,5 +241,8 @@ systemctl restart ites-reach-worker
 php artisan up
 ```
 
-Never run `migrate:fresh` in production. If a release changes queue job payloads, stop
+Never run `migrate:fresh` in production. The seeder is idempotent: it creates missing
+roles, permissions, settings, templates and the default rule, and re-syncs role
+permissions without overwriting existing records. Re-run it after deploying changes to
+`RoleCatalogue` or `PermissionCatalogue`. If a release changes queue job payloads, stop
 the worker before deploying and restart it afterwards.

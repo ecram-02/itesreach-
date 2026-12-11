@@ -21,7 +21,7 @@ class Index extends Component
         abort_unless(auth()->user()->can('settings.view'), 403);
 
         foreach (app(ApplicationSettingsService::class)->all() as $key => $setting) {
-            $this->values[$key] = $setting['value'];
+            $this->values[$this->fieldKey($key)] = $setting['type'] === 'password' ? '' : $setting['value'];
         }
     }
 
@@ -34,7 +34,18 @@ class Index extends Component
         $rules = [];
 
         foreach ($definitions as $key => $definition) {
-            $label = 'values.'.$key;
+            $label = 'values.'.$this->fieldKey($key);
+
+            if (str_starts_with($key, 'mail.')) {
+                $rules[$label] = match (true) {
+                    str_ends_with($key, 'port') => ['required', 'integer', 'min:1', 'max:65535'],
+                    str_ends_with($key, 'encryption') => ['required', 'string', Rule::in(['tls', 'ssl', 'none'])],
+                    str_ends_with($key, 'password') => ['nullable', 'string', 'max:500'],
+                    default => ['nullable', 'string', 'max:190'],
+                };
+
+                continue;
+            }
 
             $rules[$label] = match ($definition['type']) {
                 'boolean' => ['boolean'],
@@ -46,14 +57,37 @@ class Index extends Component
             };
         }
 
-        if ($this->values['app.timezone'] ?? false) {
-            $rules['values.sending.window_end'] = ['required', 'date_format:H:i', 'after:values.sending.window_start'];
+        if ($this->values[$this->fieldKey('app.timezone')] ?? false) {
+            $start = 'values.'.$this->fieldKey('sending.window_start');
+            $rules['values.'.$this->fieldKey('sending.window_end')] = ['required', 'date_format:H:i', 'after:'.$start];
         }
 
         $this->validate($rules);
 
+        $values = [];
+
+        foreach ($definitions as $key => $definition) {
+            $formKey = $this->fieldKey($key);
+
+            if (! array_key_exists($formKey, $this->values)) {
+                continue;
+            }
+
+            if (($definition['type'] ?? null) === 'password' && blank($this->values[$formKey])) {
+                continue;
+            }
+
+            $values[$key] = $this->values[$formKey];
+        }
+
         $old = app(ApplicationSettingsService::class)->all();
-        app(ApplicationSettingsService::class)->update($this->values, auth()->id());
+        app(ApplicationSettingsService::class)->update($values, auth()->id());
+
+        foreach ($definitions as $key => $definition) {
+            if (($definition['type'] ?? null) === 'password') {
+                $this->values[$this->fieldKey($key)] = '';
+            }
+        }
 
         app(AuditLogger::class)->log('settings.updated', \App\Models\ApplicationSetting::class, newValues: [
             'keys' => array_keys($this->values),
@@ -65,11 +99,25 @@ class Index extends Component
 
     public function render()
     {
-        $grouped = collect(app(ApplicationSettingsService::class)->all())->groupBy('group');
+        $all = app(ApplicationSettingsService::class)->all();
+
+        foreach ($all as $key => $setting) {
+            if ($setting['type'] === 'password') {
+                $all[$key]['configured'] = (bool) ($setting['has_secret'] ?? false);
+                $all[$key]['value'] = '';
+            }
+        }
+
+        $grouped = collect($all)->groupBy('group', true);
 
         return view('livewire.settings.index', [
             'grouped' => $grouped,
             'weekdays' => ApplicationSettingsService::weekdayOptions(),
         ]);
+    }
+
+    private function fieldKey(string $key): string
+    {
+        return str_replace('.', '_', $key);
     }
 }

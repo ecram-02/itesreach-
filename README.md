@@ -30,7 +30,7 @@ daily and weekly performance reports.
 | Responses | `/responses` | Incoming replies, manual campaign matching, dismiss/needs-review |
 | Reports | `/reports` | Daily and versioned weekly reports; PDF and Excel exports |
 | Analytics | `/analytics` | Period comparisons, sending and response charts |
-| Sending accounts | `/email-accounts` | SOGo SMTP/IMAP credentials (encrypted), connection tests, mailbox sync |
+| Sending accounts | `/email-accounts` | Shared SOGo server settings plus per-user sender identities, connection tests and mailbox sync |
 | Suppressions | `/suppressions` | Global suppression list with contact status synchronisation |
 | Users | `/users` | User administration with self-protection rules |
 | Roles | `/roles` | Role and granular permission editor |
@@ -94,26 +94,42 @@ The seeder installs four roles:
 - **System Administrator** — full access including users, roles, settings, sending
   accounts and audit log. This role cannot be deleted or have permissions removed.
 - **Outreach Manager** — campaigns, templates, contacts, follow-ups, responses and reports.
-- **Outreach Officer** — assigned campaigns and contacts, reply review; no creation or
-  administration rights beyond that scope.
+- **Outreach Officer** — works with assigned contacts and can create and send their own
+  campaigns; cannot see or administer other team members' work.
 - **Report Viewer** — read-only access to reports, analytics, contacts and campaigns.
 
 Permissions are granular (`campaigns.*`, `contacts.*`, `reports.*`, `settings.*`,
 `users.*`, `roles.*`, `email_accounts.*`, `suppressions.*`, `follow_ups.*`,
 `responses.*`, `audit.view`, ...). Adjust them under `/roles`.
 
-## Email accounts
+## Sending identities
 
-Campaign email is sent through the SOGo account selected on the campaign. Credentials
-are stored with Laravel's `encrypted` cast and are never echoed back to the browser.
-Each account has SMTP and IMAP connection tests, status timestamps and per-account
-limits.
+Mail server details are configured once by an administrator under
+**Settings → Mail server** (SMTP/IMAP host, ports, encryption and IMAP folder). The
+administrator can also enter a central authenticated SMTP/IMAP username and password.
+When those central credentials are present, team members with `email_accounts.use`
+only choose their **sender email** and **display name** under `/email-accounts`; the
+administrator-managed mailbox credentials are applied automatically and refreshed when
+the central password is rotated. If no central credentials are configured, each member
+enters their own mailbox password and the sender address becomes their SMTP/IMAP
+username.
+
+System administrators can still create fully configured shared accounts and mark one
+as the default. A campaign can only use an active account that is shared or owned by
+the current user. Passwords are stored with Laravel's `encrypted` cast and are never
+echoed back to the browser. Each account has SMTP and IMAP connection tests, status
+timestamps and per-account limits.
+
+Campaign creation is a three-step wizard: campaign details, recipient selection, then
+review. A draft cannot be created without at least one eligible recipient.
 
 > **Verification status:** the SMTP/IMAP integration is implemented and covered by
 > application tests with mocked transports, but it has **not** been verified against a
-> live SOGo server. Supply real hostnames and credentials under `/email-accounts` and
-> run "Test SMTP" / "Test IMAP" before launching a campaign. Do not treat a campaign
-> as delivered until the message status is `sent`.
+> live SOGo server. Supply real hostnames and credentials under `/settings` and
+> `/email-accounts`, then run "Test SMTP" / "Test IMAP" before launching a campaign.
+> Do not treat a campaign as delivered until the message status is `sent`. Sending from
+> a per-user address depends on the SOGo server permitting that authenticated mailbox
+> to use the address as a From identity; confirm this with the mail administrator.
 
 ## Scheduled automation
 

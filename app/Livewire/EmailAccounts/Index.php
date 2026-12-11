@@ -3,6 +3,7 @@
 namespace App\Livewire\EmailAccounts;
 
 use App\Models\EmailAccount;
+use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\ImapSyncService;
 use App\Services\SmtpMailer;
@@ -58,9 +59,14 @@ class Index extends Component
 
     public bool $is_default = false;
 
+    public bool $canManageServer = false;
+
+    public bool $useSharedCredentials = false;
+
     public function mount(): void
     {
         $this->authorize('viewAny', EmailAccount::class);
+        $this->canManageServer = auth()->user()->can('email_accounts.manage');
     }
 
     public function openCreate(): void
@@ -79,6 +85,20 @@ class Index extends Component
         $this->max_concurrency = 1;
         $this->is_active = true;
         $this->is_default = EmailAccount::query()->doesntExist();
+        $this->useSharedCredentials = false;
+
+        if (! $this->canManageServer) {
+            $settings = app(ApplicationSettingsService::class);
+
+            $this->name = auth()->user()->name;
+            $this->from_name = auth()->user()->name;
+            $this->daily_limit = max(1, $settings->integer('sending.daily_limit', 500));
+            $this->per_minute_limit = max(1, $settings->integer('sending.per_minute_limit', 30));
+            $this->is_default = false;
+            $this->applySharedServerDefaults();
+            $this->useSharedCredentials = $settings->sharedMailboxCredentials() !== null;
+        }
+
         $this->showForm = true;
     }
 
@@ -109,6 +129,7 @@ class Index extends Component
         $this->max_concurrency = $account->max_concurrency;
         $this->is_active = $account->is_active;
         $this->is_default = $account->is_default;
+        $this->useSharedCredentials = ! $this->canManageServer && $account->usesSharedCredentials();
         $this->showForm = true;
     }
 
@@ -123,6 +144,17 @@ class Index extends Component
     {
         $this->authorize($this->editing ? 'update' : 'create', $this->editing ?? EmailAccount::class);
 
+        if (! $this->canManageServer) {
+            $this->saveOwnIdentity();
+
+            return;
+        }
+
+        $this->saveManagedAccount();
+    }
+
+    private function saveManagedAccount(): void
+    {
         $passwordRequired = $this->editing === null ? 'required' : 'nullable';
 
         $validated = $this->validate([
@@ -181,6 +213,120 @@ class Index extends Component
         $this->showForm = false;
         $this->editing = null;
         $this->dispatch('notify', type: 'success', message: $message);
+    }
+
+    private function saveOwnIdentity(): void
+    {
+        $settings = app(ApplicationSettingsService::class);
+        $shared = $this->useSharedCredentials ? $settings->sharedMailboxCredentials() : null;
+
+        $rules = [
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:190', \Illuminate\Validation\Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
+            'from_name' => ['required', 'string', 'max:120'],
+            'reply_to' => ['nullable', 'email', 'max:190'],
+            'is_active' => ['boolean'],
+        ];
+
+        if (! $this->useSharedCredentials) {
+            $passwordRequired = $this->editing === null ? 'required' : 'nullable';
+            $rules['smtp_password'] = [$passwordRequired, 'string', 'max:500'];
+            $rules['imap_password'] = [$passwordRequired, 'string', 'max:500'];
+        }
+
+        $validated = $this->validate($rules);
+
+        if ($this->useSharedCredentials && $shared === null) {
+            $this->addError('email', 'The shared mail server credentials are incomplete. Ask an administrator to finish Settings → Mail server, or switch back to your own mailbox credentials.');
+
+            return;
+        }
+
+        $smtpHost = trim((string) $settings->get('mail.smtp_host', ''));
+        $imapHost = trim((string) $settings->get('mail.imap_host', ''));
+
+        if ($smtpHost === '' || $imapHost === '') {
+            $this->addError('email', 'An administrator has not configured the shared SMTP and IMAP servers yet. Please contact them before creating your sender identity.');
+
+            return;
+        }
+
+        $smtpEncryption = strtolower((string) $settings->get('mail.smtp_encryption', 'tls'));
+        $imapEncryption = strtolower((string) $settings->get('mail.imap_encryption', 'ssl'));
+
+        $server = $shared ?? [
+            'smtp_host' => $smtpHost,
+            'smtp_port' => max(1, $settings->integer('mail.smtp_port', 587)),
+            'smtp_encryption' => in_array($smtpEncryption, ['tls', 'ssl', 'none'], true) ? $smtpEncryption : 'tls',
+            'smtp_username' => $validated['email'],
+            'imap_host' => $imapHost,
+            'imap_port' => max(1, $settings->integer('mail.imap_port', 993)),
+            'imap_encryption' => in_array($imapEncryption, ['tls', 'ssl', 'none'], true) ? $imapEncryption : 'ssl',
+            'imap_username' => $validated['email'],
+            'imap_folder' => (string) ($settings->get('mail.imap_folder', 'INBOX') ?: 'INBOX'),
+        ];
+
+        $values = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'from_name' => $validated['from_name'],
+            'reply_to' => $validated['reply_to'] ?: null,
+            'is_active' => (bool) $validated['is_active'],
+            'credential_source' => $this->useSharedCredentials ? 'shared' : 'own',
+            ...$server,
+        ];
+
+        if (! $this->useSharedCredentials) {
+            if ($this->smtp_password !== '') {
+                $values['smtp_password'] = $this->smtp_password;
+            }
+
+            if ($this->imap_password !== '') {
+                $values['imap_password'] = $this->imap_password;
+            }
+        }
+
+        if ($this->editing) {
+            $old = $this->editing->only(array_keys($values));
+            $this->editing->update($values);
+            app(AuditLogger::class)->log('email_account.identity_updated', $this->editing, $old, $this->editing->only(array_keys($old)));
+            $message = 'Sender identity updated. Test the connections again after changing your mailbox details.';
+        } else {
+            $account = EmailAccount::query()->create([
+                'user_id' => auth()->id(),
+                'daily_limit' => max(1, $settings->integer('sending.daily_limit', 500)),
+                'per_minute_limit' => max(1, $settings->integer('sending.per_minute_limit', 30)),
+                'max_concurrency' => 1,
+                'is_default' => false,
+                'smtp_status' => null,
+                'imap_status' => null,
+                ...$values,
+            ]);
+
+            app(AuditLogger::class)->log('email_account.identity_created', $account, newValues: [
+                'email' => $account->email,
+                'user_id' => $account->user_id,
+                'credential_source' => $account->credential_source,
+            ]);
+            $message = 'Sender identity created. Test SMTP and IMAP before using it in a campaign.';
+        }
+
+        $this->showForm = false;
+        $this->editing = null;
+        $this->dispatch('notify', type: 'success', message: $message);
+    }
+
+    private function applySharedServerDefaults(): void
+    {
+        $settings = app(ApplicationSettingsService::class);
+
+        $this->smtp_host = (string) $settings->get('mail.smtp_host', '');
+        $this->smtp_port = max(1, $settings->integer('mail.smtp_port', 587));
+        $this->smtp_encryption = strtolower((string) $settings->get('mail.smtp_encryption', 'tls'));
+        $this->imap_host = (string) $settings->get('mail.imap_host', '');
+        $this->imap_port = max(1, $settings->integer('mail.imap_port', 993));
+        $this->imap_encryption = strtolower((string) $settings->get('mail.imap_encryption', 'ssl'));
+        $this->imap_folder = (string) ($settings->get('mail.imap_folder', 'INBOX') ?: 'INBOX');
     }
 
     public function testSmtp(int $accountId, SmtpMailer $mailer): void
@@ -275,8 +421,17 @@ class Index extends Component
 
     public function render()
     {
+        $settings = app(ApplicationSettingsService::class);
+
         return view('livewire.email-accounts.index', [
-            'accounts' => EmailAccount::query()->orderByDesc('is_default')->orderBy('name')->get(),
+            'accounts' => EmailAccount::query()
+                ->availableTo(auth()->user())
+                ->with('user')
+                ->orderByDesc('is_default')
+                ->orderBy('name')
+                ->get(),
+            'mailServerReady' => trim((string) $settings->get('mail.smtp_host', '')) !== ''
+                && trim((string) $settings->get('mail.imap_host', '')) !== '',
         ]);
     }
 }

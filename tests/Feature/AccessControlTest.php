@@ -18,14 +18,16 @@ class AccessControlTest extends TestCase
         $this->seed();
     }
 
-    public function test_outreach_officer_cannot_reach_administration_pages(): void
+    public function test_outreach_officer_cannot_reach_administration_pages_but_can_manage_own_sending_identity(): void
     {
         $officer = User::factory()->create(['is_active' => true]);
         $officer->assignRole(RoleCatalogue::OUTREACH_OFFICER);
 
         $this->actingAs($officer)->get('/campaigns')->assertOk();
+        $this->actingAs($officer)->get('/campaigns/create')->assertOk();
+        $this->actingAs($officer)->get('/email-accounts')->assertOk();
 
-        foreach (['/users', '/roles', '/settings', '/audit-log', '/email-accounts'] as $path) {
+        foreach (['/users', '/roles', '/settings', '/audit-log'] as $path) {
             $this->actingAs($officer)->get($path)->assertForbidden();
         }
     }

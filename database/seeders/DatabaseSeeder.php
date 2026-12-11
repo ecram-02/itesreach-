@@ -11,6 +11,7 @@ use App\Support\Access\PermissionCatalogue;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -70,15 +71,18 @@ class DatabaseSeeder extends Seeder
     private function seedSettings(): void
     {
         foreach (ApplicationSettingsService::definitions() as $key => $definition) {
+            $encrypted = (bool) ($definition['encrypted'] ?? false);
+            $value = (string) $definition['value'];
+
             ApplicationSetting::query()->firstOrCreate(
                 ['key' => $key],
                 [
-                    'value' => (string) $definition['value'],
+                    'value' => $encrypted && $value !== '' ? Crypt::encryptString($value) : $value,
                     'type' => $definition['type'],
                     'group' => $definition['group'],
                     'label' => $definition['label'],
                     'description' => $definition['description'] ?? null,
-                    'is_encrypted' => false,
+                    'is_encrypted' => $encrypted,
                 ],
             );
         }

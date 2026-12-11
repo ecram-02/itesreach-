@@ -1,32 +1,52 @@
 <div>
     <x-page-header
-        eyebrow="Administration"
-        title="Sending accounts"
-        description="SOGo SMTP and IMAP mailboxes used for outreach and reply detection. Test both connections after configuring an account; production sending is never assumed to work without a successful test."
+        eyebrow="Outreach"
+        :title="$canManageServer ? 'Sending accounts' : 'Sender identities'"
+        :description="$canManageServer
+            ? 'SOGo SMTP and IMAP mailboxes used for outreach and reply detection. Test both connections after configuring an account; production sending is never assumed to work without a successful test.'
+            : 'Use the shared mail server configured by your administrator. Add your own sender email and display name, then test the connection before using it in a campaign.'"
     >
         <x-slot:actions>
-            @can('email_accounts.manage')
+            @can('create', App\Models\EmailAccount::class)
                 <button type="button" class="button button-primary" wire:click="openCreate">
                     <x-icon name="plus" :size="14" />
-                    New sending account
+                    {{ $canManageServer ? 'New sending account' : 'Add my sender identity' }}
                 </button>
             @endcan
         </x-slot:actions>
     </x-page-header>
 
-    <div class="alert alert-warning" style="margin-bottom: 18px;">
-        <x-icon name="alert-triangle" :size="15" />
-        <div>
-            <strong>Credentials are stored encrypted.</strong>
-            SMTP is used to send campaigns; IMAP is used to detect replies. Live connection status is only shown after an actual test from this page. Do not launch campaigns until both tests succeed.
+    @if (! $canManageServer && ! $mailServerReady)
+        <div class="alert alert-warning" style="margin-bottom: 18px;">
+            <x-icon name="alert-triangle" :size="15" />
+            <div>
+                <strong>The shared mail server is not configured yet.</strong>
+                Ask an administrator to set the SMTP and IMAP host under <strong>Settings → Mail server</strong> before adding your sender identity.
+            </div>
         </div>
-    </div>
+    @else
+        <div class="alert alert-warning" style="margin-bottom: 18px;">
+            <x-icon name="alert-triangle" :size="15" />
+            <div>
+                <strong>Credentials are stored encrypted.</strong>
+                SMTP is used to send campaigns; IMAP is used to detect replies. Live connection status is only shown after an actual test from this page. Do not launch campaigns until both tests succeed.
+            </div>
+        </div>
+    @endif
 
     @if ($accounts->isEmpty())
         <x-panel>
-            <x-empty-state icon="server" title="No sending accounts configured" description="Add the SOGo mailbox that campaigns will send from. SMTP and IMAP credentials are required for full outreach and reply tracking.">
-                @can('email_accounts.manage')
-                    <button type="button" class="button button-primary button-small" wire:click="openCreate">Add sending account</button>
+            <x-empty-state
+                icon="server"
+                :title="$canManageServer ? 'No sending accounts configured' : 'No sender identity yet'"
+                :description="$canManageServer
+                    ? 'Add the SOGo mailbox that campaigns will send from. SMTP and IMAP credentials are required for full outreach and reply tracking.'
+                    : 'Add your sender email and display name. The server details and limits come from the shared configuration.'"
+            >
+                @can('create', App\Models\EmailAccount::class)
+                    <button type="button" class="button button-primary button-small" wire:click="openCreate">
+                        {{ $canManageServer ? 'Add sending account' : 'Add my sender identity' }}
+                    </button>
                 @endcan
             </x-empty-state>
         </x-panel>
@@ -39,12 +59,20 @@
                             <div class="record-identity">
                                 <span class="stat-icon stat-icon-blue" style="width:38px;height:38px;flex-basis:38px;border-radius:9px;"><x-icon name="server" :size="17" /></span>
                                 <span class="record-identity-copy">
-                                    <strong style="font-size:12.5px;">{{ $account->name }} @if ($account->is_default)<span class="badge badge-blue">Default</span>@endif</strong>
+                                    <strong style="font-size:12.5px;">
+                                        {{ $account->name }}
+                                        @if ($account->is_default)<span class="badge badge-blue">Default</span>@endif
+                                        @if ($account->user_id === null)
+                                            <span class="badge">Shared</span>
+                                        @else
+                                            <span class="badge badge-teal">{{ $account->isOwnedBy(auth()->user()) ? 'Mine' : ($account->user?->name ?? 'Team member') }}</span>
+                                        @endif
+                                    </strong>
                                     <small>{{ $account->email }} · {{ $account->from_name }}</small>
                                 </span>
                             </div>
                             <div class="action-group">
-                                @can('email_accounts.test')
+                                @can('test', $account)
                                     <button type="button" class="button button-secondary button-small" wire:click="testSmtp({{ $account->id }})" wire:loading.attr="disabled" wire:target="testSmtp({{ $account->id }})">
                                         <x-icon name="send" :size="12" />
                                         Test SMTP
@@ -58,7 +86,7 @@
                                         Sync now
                                     </button>
                                 @endcan
-                                @can('email_accounts.manage')
+                                @can('update', $account)
                                     <button type="button" class="button button-secondary button-small" wire:click="toggleActive({{ $account->id }})">{{ $account->is_active ? 'Disable' : 'Enable' }}</button>
                                     <button type="button" class="button button-ghost button-small button-icon" wire:click="openEdit({{ $account->id }})" aria-label="Edit {{ $account->name }}"><x-icon name="edit" :size="14" /></button>
                                     @can('delete', $account)
@@ -127,27 +155,72 @@
     <x-modal
         :show="$showForm"
         close="closeForm"
-        :title="$editing ? 'Edit sending account' : 'New sending account'"
-        description="The mailbox must support SMTP submission and IMAP access. Passwords are encrypted at rest."
+        :title="$canManageServer
+            ? ($editing ? 'Edit sending account' : 'New sending account')
+            : ($editing ? 'Edit sender identity' : 'New sender identity')"
+        :description="$canManageServer
+            ? 'The mailbox must support SMTP submission and IMAP access. Passwords are encrypted at rest.'
+            : ($useSharedCredentials
+                ? 'Choose the sender email and display name your contacts will see. The administrator-managed mailbox credentials are applied automatically.'
+                : 'Choose the sender email and display name your contacts will see, then enter your mailbox password. The SMTP and IMAP server details are applied automatically.')"
         size="wide"
     >
         <div class="form-section">
-            <h3 class="form-section-title">Identity</h3>
+            <h3 class="form-section-title">Sender identity</h3>
             <div class="form-grid">
-                <x-field label="Account name" name="name" required hint="Internal label, for example “Outreach mailbox”.">
+                <x-field label="Account name" name="name" required hint="Internal label, for example “My outreach mailbox”.">
                     <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name">
                 </x-field>
-                <x-field label="Email address" name="email" required>
+                <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? '' : ($useSharedCredentials ? 'The address recipients will see. The authenticated sending mailbox is managed centrally.' : 'Use your ITES mailbox address. It becomes the SMTP and IMAP username.') }}">
                     <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
                 </x-field>
-                <x-field label="From name" name="from_name" required>
+                <x-field label="Display name" name="from_name" required hint="Shown in the recipient's inbox.">
                     <input type="text" class="form-control @error('from_name') is-invalid @enderror" wire:model="from_name">
                 </x-field>
                 <x-field label="Reply-to" name="reply_to" optional>
                     <input type="email" class="form-control @error('reply_to') is-invalid @enderror" wire:model="reply_to">
                 </x-field>
             </div>
+
+            @if (! $canManageServer)
+                <label class="form-check" style="margin-top: 12px;">
+                    <input type="checkbox" wire:model="is_active">
+                    <span class="form-check-copy"><strong>Active</strong><small>Inactive identities cannot be selected for new campaigns.</small></span>
+                </label>
+            @endif
         </div>
+
+        @if (! $canManageServer && $useSharedCredentials)
+            <div class="form-section">
+                <div class="alert alert-success" style="margin: 0;">
+                    <x-icon name="shield" :size="14" />
+                    <div>
+                        <strong>Central mailbox configured.</strong>
+                        Your administrator manages the authenticated SMTP and IMAP mailbox. You only need to choose the sender email and display name; no password is required here. If sending from this address is rejected, contact the mail administrator to confirm that it is an authorised sender.
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        @if (! $canManageServer && ! $useSharedCredentials)
+            <div class="form-section">
+                <h3 class="form-section-title">Mailbox password</h3>
+                <div class="alert alert-info" style="margin-bottom: 12px;">
+                    <x-icon name="info" :size="14" />
+                    <div>The server host, ports and encryption are managed by your administrator. Enter the password for your own mailbox.</div>
+                </div>
+                <div class="form-grid">
+                    <x-field label="SMTP password" name="smtp_password" :required="! $editing" hint="{{ $editing ? 'Leave blank to keep the current password.' : 'Stored encrypted.' }}">
+                        <input type="password" class="form-control @error('smtp_password') is-invalid @enderror" wire:model="smtp_password" autocomplete="new-password">
+                    </x-field>
+                    <x-field label="IMAP password" name="imap_password" :required="! $editing" hint="{{ $editing ? 'Leave blank to keep the current password.' : 'Usually the same mailbox password.' }}">
+                        <input type="password" class="form-control @error('imap_password') is-invalid @enderror" wire:model="imap_password" autocomplete="new-password">
+                    </x-field>
+                </div>
+            </div>
+        @endif
+
+        @if ($canManageServer)
 
         <div class="form-section">
             <h3 class="form-section-title">SMTP sending</h3>
@@ -226,11 +299,12 @@
                 </label>
             </div>
         </div>
+        @endif
 
         <x-slot:footer>
             <button type="button" class="button button-secondary" wire:click="closeForm">Cancel</button>
             <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled">
-                <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $editing ? 'Save account' : 'Create account' }}</span>
+                <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Create account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
                 <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
             </button>
         </x-slot:footer>

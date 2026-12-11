@@ -11,6 +11,13 @@
   `APP_KEY`) and are listed in each model's `$hidden` array. They are never echoed back
   by Livewire forms: the UI shows whether a password is stored and accepts a
   replacement.
+- Shared SMTP/IMAP hostnames, ports and encryption are application settings managed
+  with `settings.manage`. They are not secrets, but changing them affects every sender
+  identity that relies on the shared server.
+- Optional central SMTP/IMAP usernames and passwords live in the same settings table.
+  Passwords use the `encrypted` cast, are excluded from the cached settings payload and
+  are never returned to the settings form. Entering a new value rotates the secret and
+  refreshes `shared` sender identities; leaving the field blank keeps the current one.
 - `APP_KEY` must be backed up with the database. Without it, stored mail passwords
   cannot be decrypted and every account must be re-entered.
 - Audit records redact secret-like keys (`password`, `token`, `secret`, `key`) before
@@ -34,6 +41,11 @@
 - Non-global users only see campaigns they own/are assigned to, and contacts assigned
   to them (`visibleTo` scopes). Query scoping is applied in list, detail, export and
   dashboard paths.
+- Sender identities are either shared (`user_id` null) or owned by one user. Team
+  members with `email_accounts.use` can create and test their own identity and use
+  shared identities, but cannot view, edit, delete or send from another member's
+  identity. Campaign validation re-checks that the selected account is active and
+  available to the acting user.
 - The **System Administrator** role is locked: it cannot be deleted, renamed away, or
   have permissions removed. Accounts holding the System Administrator role cannot be
   deleted, and users cannot deactivate or delete their own account through the UI.

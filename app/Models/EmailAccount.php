@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmailAccount extends Model
@@ -11,6 +13,8 @@ class EmailAccount extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
+        'credential_source',
         'name',
         'email',
         'from_name',
@@ -63,6 +67,11 @@ class EmailAccount extends Model
         ];
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function campaigns(): HasMany
     {
         return $this->hasMany(Campaign::class);
@@ -81,6 +90,33 @@ class EmailAccount extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeAvailableTo(Builder $query, User $user): Builder
+    {
+        if ($user->can('email_accounts.manage')) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $builder) use ($user) {
+            $builder->whereNull('user_id')
+                ->orWhere('user_id', $user->id);
+        });
+    }
+
+    public function scopeOwnedBy(Builder $query, User $user): Builder
+    {
+        return $query->where('user_id', $user->id);
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->user_id !== null && $this->user_id === $user->id;
+    }
+
+    public function usesSharedCredentials(): bool
+    {
+        return $this->credential_source === 'shared';
     }
 
     public function scopeConfigured($query)

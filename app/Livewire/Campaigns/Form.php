@@ -3,21 +3,28 @@
 namespace App\Livewire\Campaigns;
 
 use App\Models\Campaign;
+use App\Models\CampaignContact;
+use App\Models\Contact;
 use App\Models\EmailAccount;
 use App\Models\EmailTemplate;
 use App\Models\FollowUpRule;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('components.layouts.app')]
 #[Title('Campaign')]
 class Form extends Component
 {
+    use WithPagination;
+
     public ?Campaign $campaign = null;
 
     public string $name = '';
@@ -55,6 +62,13 @@ class Form extends Component
     public ?int $daily_limit_override = null;
 
     public bool $isEditing = false;
+
+    public int $step = 1;
+
+    public string $contactSearch = '';
+
+    /** @var array<int, string|int> */
+    public array $selectedContacts = [];
 
     public function mount(?Campaign $campaign = null): void
     {
@@ -98,6 +112,7 @@ class Form extends Component
         $this->max_follow_ups = $settings->integer('followups.global_max', 3);
 
         $this->email_account_id = EmailAccount::query()
+            ->availableTo($user)
             ->where('is_active', true)
             ->orderByDesc('is_default')
             ->orderBy('name')
@@ -133,7 +148,136 @@ class Form extends Component
         }
     }
 
+    public function updatedContactSearch(): void
+    {
+        $this->resetPage('wizardContacts');
+    }
+
+    public function nextStep(): void
+    {
+        if ($this->isEditing) {
+            return;
+        }
+
+        if ($this->step === 1) {
+            $this->validateDetails();
+            $this->resetValidation();
+            $this->step = 2;
+
+            return;
+        }
+
+        if ($this->step === 2) {
+            $this->validatedSelection();
+            $this->resetValidation();
+            $this->step = 3;
+        }
+    }
+
+    public function previousStep(): void
+    {
+        $this->resetValidation();
+        $this->step = max(1, $this->step - 1);
+    }
+
+    public function selectCurrentPage(): void
+    {
+        $ids = $this->availableContactsQuery()
+            ->forPage($this->getPage('wizardContacts'), 12)
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        $this->selectedContacts = array_values(array_unique([
+            ...array_filter($this->selectedContacts, fn ($id) => $id !== ''),
+            ...$ids,
+        ]));
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selectedContacts = [];
+    }
+
+    public function createCampaign(): void
+    {
+        $this->authorize('create', Campaign::class);
+
+        if ($this->isEditing) {
+            return;
+        }
+
+        $validated = $this->validateDetails();
+        $contactIds = $this->validatedSelection();
+
+        $contacts = Contact::query()
+            ->visibleTo(auth()->user())
+            ->eligibleForOutreach()
+            ->whereIn('id', $contactIds)
+            ->get();
+
+        if ($contacts->isEmpty()) {
+            throw ValidationException::withMessages([
+                'selectedContacts' => 'None of the selected contacts are still available. Go back and choose recipients again.',
+            ]);
+        }
+
+        $campaign = DB::transaction(function () use ($validated, $contacts) {
+            $campaign = Campaign::query()->create([
+                ...$validated,
+                'status' => Campaign::STATUS_DRAFT,
+            ]);
+
+            foreach ($contacts as $contact) {
+                CampaignContact::query()->create([
+                    'campaign_id' => $campaign->id,
+                    'contact_id' => $contact->id,
+                    'assigned_officer_id' => $contact->assigned_officer_id ?? $campaign->owner_id,
+                    'status' => CampaignContact::STATUS_PENDING,
+                ]);
+            }
+
+            $campaign->refreshCounters();
+
+            return $campaign;
+        });
+
+        app(AuditLogger::class)->log('campaign.created', $campaign, newValues: $campaign->only(array_keys($validated)));
+        app(AuditLogger::class)->log('campaign.recipients_added', $campaign, newValues: [
+            'added' => $contacts->count(),
+            'contact_ids' => $contacts->pluck('id')->all(),
+        ]);
+
+        $this->dispatch('notify', type: 'success', message: 'Campaign created with '.$contacts->count().' '.str('recipient')->plural($contacts->count()).'. Review it and launch when ready.');
+
+        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+    }
+
     public function save(): void
+    {
+        if (! $this->isEditing) {
+            $this->createCampaign();
+
+            return;
+        }
+
+        $this->authorize('update', $this->campaign);
+
+        $validated = $this->validateDetails();
+        $campaign = $this->campaign;
+        $old = $campaign->only(array_keys($validated));
+        $campaign->update($validated);
+        app(AuditLogger::class)->log('campaign.updated', $campaign, $old, $campaign->only(array_keys($old)));
+
+        $this->dispatch('notify', type: 'success', message: 'Campaign details saved.');
+
+        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateDetails(): array
     {
         $settings = app(ApplicationSettingsService::class);
         $globalMax = max(0, $settings->integer('followups.global_max', 3));
@@ -161,40 +305,111 @@ class Form extends Component
         ]);
 
         if ($this->follow_up_enabled && ! $validated['follow_up_rule_id']) {
-            $this->addError('follow_up_rule_id', 'Choose a follow-up rule or turn automated follow-ups off.');
-
-            return;
+            throw ValidationException::withMessages([
+                'follow_up_rule_id' => 'Choose a follow-up rule or turn automated follow-ups off.',
+            ]);
         }
 
-        if ($this->isEditing) {
-            $campaign = $this->campaign;
-            $old = $campaign->only(array_keys($validated));
-            $campaign->update($validated);
-            app(AuditLogger::class)->log('campaign.updated', $campaign, $old, $campaign->only(array_keys($old)));
+        $accountAvailable = EmailAccount::query()
+            ->availableTo(auth()->user())
+            ->whereKey($validated['email_account_id'])
+            ->where('is_active', true)
+            ->exists();
 
-            $this->dispatch('notify', type: 'success', message: 'Campaign details saved.');
-
-            $this->redirect(route('campaigns.show', $campaign), navigate: true);
-
-            return;
+        if (! $accountAvailable) {
+            throw ValidationException::withMessages([
+                'email_account_id' => 'Choose an active sending account that is available to you.',
+            ]);
         }
 
-        $campaign = Campaign::query()->create([
-            ...$validated,
-            'status' => Campaign::STATUS_DRAFT,
-        ]);
+        return $validated;
+    }
 
-        app(AuditLogger::class)->log('campaign.created', $campaign, newValues: $campaign->only(array_keys($validated)));
+    /**
+     * @return array<int, int>
+     */
+    private function validatedSelection(): array
+    {
+        $ids = collect($this->selectedContacts)
+            ->filter(fn ($id) => $id !== '' && $id !== null)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
 
-        $this->dispatch('notify', type: 'success', message: 'Campaign created. Add recipients before launching.');
+        if ($ids->isEmpty()) {
+            throw ValidationException::withMessages([
+                'selectedContacts' => 'Select at least one contact for this campaign.',
+            ]);
+        }
 
-        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+        $available = Contact::query()
+            ->visibleTo(auth()->user())
+            ->eligibleForOutreach()
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        if ($available->isEmpty()) {
+            throw ValidationException::withMessages([
+                'selectedContacts' => 'The selected contacts are no longer available. Choose recipients again.',
+            ]);
+        }
+
+        if ($available->count() !== $ids->count()) {
+            $this->selectedContacts = $available->map(fn ($id) => (string) $id)->all();
+        }
+
+        return $available->all();
+    }
+
+    private function availableContactsQuery()
+    {
+        $term = '%'.trim($this->contactSearch).'%';
+
+        return Contact::query()
+            ->visibleTo(auth()->user())
+            ->eligibleForOutreach()
+            ->with('organisation')
+            ->when(trim($this->contactSearch) !== '', function ($query) use ($term) {
+                $query->where(function ($inner) use ($term) {
+                    $inner->where('first_name', 'like', $term)
+                        ->orWhere('last_name', 'like', $term)
+                        ->orWhere('email', 'like', $term)
+                        ->orWhereHas('organisation', fn ($org) => $org->where('name', 'like', $term));
+                });
+            })
+            ->orderBy('first_name')
+            ->orderBy('last_name');
     }
 
     public function render()
     {
+        $availableContacts = $this->isEditing ? null : $this->availableContactsQuery()->paginate(12, pageName: 'wizardContacts');
+        $reviewContacts = collect();
+
+        if (! $this->isEditing && $this->step === 3) {
+            $ids = collect($this->selectedContacts)
+                ->filter(fn ($id) => $id !== '' && $id !== null)
+                ->map(fn ($id) => (int) $id)
+                ->unique();
+
+            $reviewContacts = Contact::query()
+                ->visibleTo(auth()->user())
+                ->eligibleForOutreach()
+                ->with('organisation')
+                ->whereIn('id', $ids)
+                ->orderBy('first_name')
+                ->get();
+        }
+
         return view('livewire.campaigns.form', [
-            'accounts' => EmailAccount::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
+            'accounts' => EmailAccount::query()
+                ->availableTo(auth()->user())
+                ->where('is_active', true)
+                ->orderByDesc('is_default')
+                ->orderBy('name')
+                ->get(),
             'templates' => EmailTemplate::query()->where('is_active', true)->orderBy('type')->orderBy('name')->get(),
             'rules' => FollowUpRule::query()->where('is_active', true)->with('steps')->orderByDesc('is_default')->orderBy('name')->get(),
             'owners' => auth()->user()->can('campaigns.view.all')
@@ -202,6 +417,9 @@ class Form extends Component
                 : User::query()->whereKey(auth()->id())->get(['id', 'name']),
             'globalMax' => max(0, app(ApplicationSettingsService::class)->integer('followups.global_max', 3)),
             'selectedTemplate' => $this->email_template_id ? EmailTemplate::query()->find($this->email_template_id) : null,
+            'availableContacts' => $availableContacts,
+            'reviewContacts' => $reviewContacts,
+            'selectedCount' => count(array_filter($this->selectedContacts, fn ($id) => $id !== '' && $id !== null)),
         ]);
     }
 }
