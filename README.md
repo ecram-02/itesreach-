@@ -79,9 +79,13 @@ Run the application:
 
 ```bash
 php artisan serve                # web
-php artisan queue:work           # required for sending, follow-ups and IMAP sync
+php artisan queue:work --queue=emails,follow-ups,mail-sync,default   # required for sending, follow-ups and IMAP sync
 php artisan schedule:work        # required for the automation schedule
 ```
+
+The worker must listen to all four queues. Campaign sends are dispatched to
+`emails`, follow-ups to `follow-ups` and mailbox syncs to `mail-sync`; omitting them
+leaves work stuck in Redis even though the worker appears to be running.
 
 For production use, run `queue:work` under a process supervisor and add the
 one-minute scheduler cron entry (`* * * * * php artisan schedule:run`). See

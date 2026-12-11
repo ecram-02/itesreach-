@@ -80,7 +80,9 @@ chmod -R ug+rwx storage bootstrap/cache
 ## 4. Queue worker
 
 Sending, follow-up dispatch and IMAP sync all require a worker. Without it, campaigns
-remain "queued" and automation appears idle.
+remain "queued" and automation appears idle. Jobs are dispatched to explicit queues, so
+the worker must consume `emails`, `follow-ups`, `mail-sync` and `default`. A worker
+started with only `--queue=default` looks healthy but never sends campaign email.
 
 Systemd unit `/etc/systemd/system/ites-reach-worker.service`:
 
@@ -96,7 +98,7 @@ Restart=always
 RestartSec=3
 WorkingDirectory=/var/www/ites-reach
 ExecStart=/usr/bin/php artisan queue:work redis \
-    --queue=default \
+    --queue=emails,follow-ups,mail-sync,default \
     --sleep=1 \
     --tries=3 \
     --timeout=120 \
