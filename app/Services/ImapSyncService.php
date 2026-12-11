@@ -60,7 +60,7 @@ class ImapSyncService
     public function sync(EmailAccount $account, int $lookbackDays = 3): array
     {
         $client = $this->client($account);
-        $summary = ['scanned' => 0, 'imported' => 0, 'matched' => 0, 'review' => 0, 'auto_replies' => 0, 'duplicates' => 0];
+        $summary = ['scanned' => 0, 'imported' => 0, 'matched' => 0, 'review' => 0, 'auto_replies' => 0, 'duplicates' => 0, 'ignored' => 0];
 
         try {
             $client->connect();
@@ -181,8 +181,23 @@ class ImapSyncService
             $confidence = 1;
             $needsReview = false;
         } elseif ($contact) {
+            $wasContacted = EmailMessage::query()
+                ->outgoing()
+                ->successful()
+                ->where('email_account_id', $account->id)
+                ->where('contact_id', $contact->id)
+                ->whereNotNull('sent_at')
+                ->where('sent_at', '<=', $receivedAt)
+                ->exists();
+
+            if (! $wasContacted) {
+                return 'ignored';
+            }
+
             $matchMethod = 'sender';
             $confidence = 0.5;
+        } else {
+            return 'ignored';
         }
 
         $message = EmailMessage::query()->create([

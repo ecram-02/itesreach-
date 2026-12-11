@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Engagement"
         title="Responses"
-        description="Replies detected from campaign mailboxes. Matched replies stop follow-ups for that campaign only. Ambiguous replies stay here until a person reviews them."
+        description="Replies from campaign recipients. Matched replies stop follow-ups for that campaign only; ambiguous replies stay here until a person reviews them. Unrelated inbox mail is ignored."
     />
 
     <div class="tabs" style="margin-bottom: 16px;">

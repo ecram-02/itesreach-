@@ -45,7 +45,11 @@ unsubscribe confirmation (`/unsubscribe/{token}`), login and password reset.
 
 - A contact who unsubscribes, bounces or is suppressed is never sent another campaign email.
 - Replies cancel pending follow-ups only for the campaign they are matched to.
-  Unmatched or ambiguous replies are queued for manual review instead of guessing.
+  Unmatched or ambiguous replies from campaign recipients are queued for manual
+  review instead of guessing.
+- IMAP sync only records inbound mail that is a reply to a sent campaign message or
+  comes from a contact already contacted from that mailbox. Other inbox mail is
+  ignored, so newsletters and unrelated correspondence do not appear as responses.
 - Follow-up volume is limited by the campaign, the follow-up rule and the global
   maximum; the lowest limit wins.
 - Automatic sends respect per-account daily/per-minute limits and the configured

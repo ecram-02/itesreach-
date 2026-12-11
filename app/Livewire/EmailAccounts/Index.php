@@ -396,7 +396,7 @@ class Index extends Component
             return;
         }
 
-        $this->dispatch('notify', type: 'success', message: 'Mailbox synced: '.$result['imported'].' imported, '.$result['matched'].' matched, '.$result['review'].' need review.');
+        $this->dispatch('notify', type: 'success', message: 'Mailbox synced: '.$result['imported'].' imported, '.$result['matched'].' matched, '.$result['review'].' need review, '.$result['ignored'].' unrelated ignored.');
     }
 
     public function toggleActive(int $accountId): void
