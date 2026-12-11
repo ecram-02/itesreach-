@@ -133,7 +133,7 @@
                 <h3 class="form-section-title">Changes</h3>
                 @if ($viewing->old_values || $viewing->new_values)
                     <div class="table-wrap" style="border:1px solid var(--line); border-radius:8px;">
-                        <table class="data-table">
+                        <table class="data-table" data-no-normalize>
                             <thead><tr><th>Field</th><th>Old value</th><th>New value</th></tr></thead>
                             <tbody>
                                 @php

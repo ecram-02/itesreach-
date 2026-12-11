@@ -33,7 +33,7 @@
 
     <x-panel title="Permission reference" description="The complete permission catalogue. Roles are editable above; permissions map directly to navigation and actions." flush>
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table" data-no-normalize>
                 <thead>
                     <tr><th>Group</th><th>Permissions</th></tr>
                 </thead>

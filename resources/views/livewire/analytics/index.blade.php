@@ -102,8 +102,8 @@
                                     <small>{{ $campaign->subject }}</small>
                                 </td>
                                 <td><x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" /></td>
-                                <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($campaign->sent_count) }}</td>
-                                <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($campaign->reply_count) }}</td>
+                                <td class="numeric"><span class="mobile-label">Sent</span>{{ number_format($campaign->sent_count) }}</td>
+                                <td class="numeric"><span class="mobile-label">Replies</span>{{ number_format($campaign->reply_count) }}</td>
                                 <td>
                                     <div class="progress"><span style="width: {{ min(100, $campaign->response_rate) }}%"></span></div>
                                     <small>{{ $campaign->response_rate }}%</small>

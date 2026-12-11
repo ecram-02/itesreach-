@@ -122,7 +122,7 @@
                         </div>
 
                         <div class="table-wrap" style="border-top: 1px solid var(--line);">
-                            <table class="data-table" style="font-size: 10px;">
+                            <table class="data-table" style="font-size: 10px;" data-no-normalize>
                                 <thead>
                                     <tr><th>Step</th><th>Template</th><th>Delay</th></tr>
                                 </thead>

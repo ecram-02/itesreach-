@@ -91,14 +91,14 @@
                                     </small>
                                 </td>
                                 <td><x-status-pill :tone="$row['status_tone']" :label="$row['status']" /></td>
-                                <td class="numeric mobile-show"><span class="mobile-label">Recipients</span>{{ number_format($row['recipients']) }}</td>
-                                <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($row['sent']) }}</td>
-                                <td class="numeric mobile-show">
+                                <td class="numeric"><span class="mobile-label">Recipients</span>{{ number_format($row['recipients']) }}</td>
+                                <td class="numeric"><span class="mobile-label">Sent</span>{{ number_format($row['sent']) }}</td>
+                                <td class="numeric">
                                     <span class="mobile-label">Replied</span>
                                     {{ number_format($row['responded']) }}
                                     <small>{{ $row['response_rate'] }}%</small>
                                 </td>
-                                <td class="numeric mobile-show"><span class="mobile-label">Awaiting</span>{{ number_format($row['awaiting']) }}</td>
+                                <td class="numeric"><span class="mobile-label">Awaiting</span>{{ number_format($row['awaiting']) }}</td>
                                 <td class="numeric mobile-show">
                                     <span class="mobile-label">Next email</span>
                                     {{ $row['next_send_at']?->timezone($timezone)->format('j M, H:i') ?? '—' }}
@@ -168,9 +168,9 @@
                                         <span class="cell-title">{{ $report->report_date->format('l, j M Y') }}</span>
                                         <small>{{ $report->timezone }}</small>
                                     </td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
+                                    <td class="numeric"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
+                                    <td class="numeric"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
+                                    <td class="numeric"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
                                     <td class="numeric">{{ number_format($report->summary['bounces'] ?? 0) }}</td>
                                     <td class="numeric">
                                         {{ $report->generated_at?->format('j M Y, H:i') }}
@@ -238,9 +238,9 @@
                                         –
                                         {{ $report->period_end_at->setTimezone($report->timezone)->format('D j M, H:i') }}
                                     </td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
-                                    <td class="numeric mobile-show"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
+                                    <td class="numeric"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
+                                    <td class="numeric"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
+                                    <td class="numeric"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
                                     <td>
                                         <span class="badge {{ $report->is_current ? 'badge-blue' : '' }}">v{{ $report->version }}</span>
                                         @if ($report->is_current)
@@ -303,7 +303,7 @@
                 <p class="muted-small">No campaign messages were recorded in this period.</p>
             @else
                 <div class="table-wrap" style="border:1px solid var(--line); border-radius:8px;">
-                    <table class="data-table">
+                    <table class="data-table" data-no-normalize>
                         <thead><tr><th>Campaign</th><th>Status</th><th class="numeric">Sent</th><th class="numeric">Replies</th><th class="numeric">Rate</th></tr></thead>
                         <tbody>
                             @foreach ($summary['campaigns'] as $row)
@@ -323,7 +323,7 @@
             @if (! empty($summary['top_contacts']))
                 <h3 class="form-section-title" style="margin-top: 16px;">Most active contacts</h3>
                 <div class="table-wrap" style="border:1px solid var(--line); border-radius:8px;">
-                    <table class="data-table">
+                    <table class="data-table" data-no-normalize>
                         <thead><tr><th>Contact</th><th>Email</th><th class="numeric">Emails received</th></tr></thead>
                         <tbody>
                             @foreach ($summary['top_contacts'] as $row)

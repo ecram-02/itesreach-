@@ -209,12 +209,12 @@
                                     <td>
                                         <x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" />
                                     </td>
-                                    <td class="mobile-show">
+                                    <td>
                                         <span class="mobile-label">Progress</span>
                                         <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
                                         <small>{{ number_format($campaign->sent_count) }} of {{ number_format(max($campaign->total_recipients, $campaign->recipients_count)) }} sent</small>
                                     </td>
-                                    <td class="numeric mobile-show">
+                                    <td class="numeric">
                                         <span class="mobile-label">Replies</span>
                                         <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
                                         <small>{{ $campaign->responseRate() }}%</small>

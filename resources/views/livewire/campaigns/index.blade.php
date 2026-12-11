@@ -79,10 +79,6 @@
                                 <td>
                                     <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
                                     <small class="cell-truncate" style="max-width: 260px;">{{ $campaign->subject }}</small>
-                                    <small class="cell-subtitle">
-                                        Created by {{ $campaign->creator?->name ?? $campaign->owner?->name ?? 'Unknown' }}
-                                        · {{ $campaign->created_at?->format('j M Y') }}
-                                    </small>
                                 </td>
                                 <td><x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" /></td>
                                 <td>
@@ -95,12 +91,12 @@
                                         <small>{{ number_format($campaign->pending_count) }} pending</small>
                                     @endif
                                 </td>
-                                <td class="mobile-show">
+                                <td>
                                     <span class="mobile-label">Progress</span>
                                     <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
                                     <small>{{ number_format($campaign->sent_count) }} sent · {{ $campaign->progressPercentage() }}%</small>
                                 </td>
-                                <td class="numeric mobile-show">
+                                <td class="numeric">
                                     <span class="mobile-label">Replies</span>
                                     <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
                                     <small>{{ $campaign->responseRate() }}% rate</small>
