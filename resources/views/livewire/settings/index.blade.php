@@ -1,0 +1,96 @@
+<div>
+    <x-page-header
+        eyebrow="Administration"
+        title="Application settings"
+        description="Control sending limits, automation switches, reporting periods and compliance wording. Changes apply to future scheduled activity only."
+    >
+        <x-slot:actions>
+            @can('settings.manage')
+                <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled">
+                    <span wire:loading.remove wire:target="save" class="inline">
+                        <x-icon name="check" :size="14" />
+                        Save settings
+                    </span>
+                    <span wire:loading wire:target="save" class="inline">
+                        <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color:#fff;"></span>
+                        Saving…
+                    </span>
+                </button>
+            @endcan
+        </x-slot:actions>
+    </x-page-header>
+
+    <div class="alert alert-info" style="margin-bottom: 18px;">
+        <x-icon name="shield" :size="15" />
+        <div>
+            <strong>Automation safety.</strong>
+            Turning automation off stops automatic follow-up dispatch and mailbox synchronisation. Manual sends and report generation remain available.
+        </div>
+    </div>
+
+    <form wire:submit="save">
+        <div class="grid-two">
+            @foreach ($grouped as $group => $settings)
+                <x-panel :title="$group" :description="match($group) {
+                    'Application' => 'Identity, locale and default contact preferences.',
+                    'Automation' => 'Master switches for mailbox sync and follow-up dispatch.',
+                    'Sending' => 'Global rate limits and permitted sending hours.',
+                    'Follow-ups' => 'Caps that apply across every campaign.',
+                    'Reporting' => 'When daily and weekly reports are generated.',
+                    'Compliance' => 'Wording used in outreach footers.',
+                    default => null,
+                }">
+                    <div class="form-grid" style="grid-template-columns: minmax(0, 1fr);">
+                        @foreach ($settings as $key => $setting)
+                            @if ($setting['type'] === 'boolean')
+                                <label class="form-check">
+                                    <input type="checkbox" wire:model="values.{{ $key }}">
+                                    <span class="form-check-copy">
+                                        <strong>{{ $setting['label'] }}</strong>
+                                        @if ($setting['description'])
+                                            <small>{{ $setting['description'] }}</small>
+                                        @endif
+                                    </span>
+                                </label>
+                            @else
+                                <x-field :label="$setting['label']" :name="'values.'.$key" :hint="$setting['description']">
+                                    @if ($setting['type'] === 'integer')
+                                        <input type="number" min="0" class="form-control" wire:model="values.{{ $key }}">
+                                    @elseif ($setting['type'] === 'time')
+                                        <input type="time" class="form-control" wire:model="values.{{ $key }}">
+                                    @elseif ($setting['type'] === 'timezone')
+                                        <select class="form-select" wire:model="values.{{ $key }}">
+                                            @foreach (timezone_identifiers_list() as $zone)
+                                                <option value="{{ $zone }}">{{ $zone }}</option>
+                                            @endforeach
+                                        </select>
+                                    @elseif ($setting['type'] === 'select')
+                                        <select class="form-select" wire:model="values.{{ $key }}">
+                                            @foreach ($weekdays as $value => $label)
+                                                <option value="{{ $value }}">{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    @elseif ($setting['type'] === 'text')
+                                        <textarea rows="3" class="form-textarea" wire:model="values.{{ $key }}"></textarea>
+                                    @else
+                                        <input type="text" class="form-control" wire:model="values.{{ $key }}">
+                                    @endif
+                                </x-field>
+                            @endif
+                        @endforeach
+                    </div>
+                </x-panel>
+            @endforeach
+        </div>
+
+        @can('settings.manage')
+            <div class="form-actions" style="margin-top: 18px;">
+                <span class="muted-small">Settings are cached and applied immediately after saving.</span>
+                <button type="submit" class="button button-primary">
+                    <x-icon name="check" :size="14" />
+                    Save settings
+                </button>
+            </div>
+        @endcan
+    </form>
+</div>

@@ -1,0 +1,356 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\SendEmailMessage;
+use App\Livewire\Responses\Index as ResponsesIndex;
+use App\Models\Campaign;
+use App\Models\CampaignContact;
+use App\Models\Contact;
+use App\Models\DailyReport;
+use App\Models\EmailAccount;
+use App\Models\EmailMessage;
+use App\Models\FollowUpRule;
+use App\Models\ScheduledFollowUp;
+use App\Models\Suppression;
+use App\Models\User;
+use App\Models\WeeklyReport;
+use App\Services\FollowUpScheduler;
+use App\Services\ReportService;
+use App\Support\Access\RoleCatalogue;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class OutreachSafetyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
+    public function test_weekly_report_covers_monday_to_friday_cutoff_and_creates_versions(): void
+    {
+        $service = app(ReportService::class);
+        $actor = $this->admin();
+
+        $report = $service->generateWeekly('2026-12-11 13:45', $actor);
+
+        $this->assertSame('2026-12-07', $report->week_start->toDateString());
+        $this->assertSame('2026-12-06 22:00:00', $report->period_start_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-11 11:00:00', $report->period_end_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame(1, $report->version);
+        $this->assertTrue($report->is_current);
+
+        $second = $service->generateWeekly('2026-12-11 14:00', $actor, true);
+
+        $this->assertSame(2, $second->version);
+        $this->assertTrue($second->is_current);
+        $this->assertFalse($report->fresh()->is_current);
+        $this->assertSame(2, WeeklyReport::query()->whereDate('week_start', '2026-12-07')->count());
+    }
+
+    public function test_weekly_report_is_only_generated_once_per_period_without_force(): void
+    {
+        $service = app(ReportService::class);
+        $service->generateWeekly('2026-12-11 13:45');
+
+        $this->expectException(\RuntimeException::class);
+
+        $service->generateWeekly('2026-12-11 14:00');
+    }
+
+    public function test_daily_report_duplicate_is_blocked_until_forced(): void
+    {
+        $service = app(ReportService::class);
+
+        $report = $service->generateDaily('2026-12-10');
+        $this->assertSame('2026-12-10', $report->report_date->toDateString());
+
+        try {
+            $service->generateDaily('2026-12-10');
+            $this->fail('A duplicate daily report was generated without force.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('already exists', $exception->getMessage());
+        }
+
+        $refreshed = $service->generateDaily('2026-12-10', null, true);
+        $this->assertSame(1, DailyReport::query()->whereDate('report_date', '2026-12-10')->count());
+        $this->assertSame($report->id, $refreshed->id);
+    }
+
+    public function test_report_summary_counts_only_verified_successful_sends_and_received_replies(): void
+    {
+        [, $contact, $account, $campaign, $member] = $this->campaignContext();
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_SENT,
+            'sent_at' => CarbonImmutable::parse('2026-12-10 10:00', 'Africa/Blantyre')->utc(),
+        ]);
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_CANCELLED,
+            'sent_at' => CarbonImmutable::parse('2026-12-10 11:00', 'Africa/Blantyre')->utc(),
+        ]);
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+            'received_at' => CarbonImmutable::parse('2026-12-10 12:00', 'Africa/Blantyre')->utc(),
+        ]);
+
+        $summary = app(ReportService::class)->summary(
+            CarbonImmutable::parse('2026-12-10 00:00', 'Africa/Blantyre'),
+            CarbonImmutable::parse('2026-12-11 00:00', 'Africa/Blantyre'),
+        );
+
+        $this->assertSame(1, $summary['sent']);
+        $this->assertSame(1, $summary['replies']);
+        $this->assertSame(100.0, $summary['response_rate']);
+    }
+
+    public function test_follow_ups_are_limited_and_cancelled_when_the_contact_responds(): void
+    {
+        [$campaign, $contact, , , $member, $rule] = $this->campaignContext(withRule: true);
+
+        $scheduled = app(FollowUpScheduler::class)->scheduleFor(
+            $member,
+            CarbonImmutable::parse('2026-12-07 10:00', 'Africa/Blantyre'),
+        );
+
+        $this->assertSame(3, $scheduled);
+        $this->assertSame(3, ScheduledFollowUp::query()->where('campaign_contact_id', $member->id)->count());
+        $this->assertSame(3, $member->fresh()->follow_up_count);
+        $this->assertNotNull($member->fresh()->next_follow_up_at);
+
+        $cancelled = app(FollowUpScheduler::class)->cancelFor($member, 'contact_responded');
+
+        $this->assertSame(3, $cancelled);
+        $this->assertSame(0, ScheduledFollowUp::query()
+            ->where('campaign_contact_id', $member->id)
+            ->where('status', ScheduledFollowUp::STATUS_PENDING)
+            ->count());
+        $this->assertNull($member->fresh()->next_follow_up_at);
+    }
+
+    public function test_suppressed_address_cancels_a_queued_message_before_smtp(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        Suppression::query()->create([
+            'email' => $contact->email,
+            'reason' => Suppression::REASON_MANUAL,
+            'source' => 'test',
+        ]);
+
+        $message = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_QUEUED,
+            'subject' => 'Should not send',
+            'from_email' => $account->email,
+            'to_email' => $contact->email,
+        ]);
+
+        app()->call([new SendEmailMessage($message->id), 'handle']);
+
+        $this->assertSame(EmailMessage::STATUS_CANCELLED, $message->fresh()->status);
+        $this->assertStringContainsString('suppression', strtolower((string) $message->fresh()->failure_reason));
+    }
+
+    public function test_manual_reply_match_cancels_follow_ups_only_for_the_matched_campaign(): void
+    {
+        $admin = $this->admin();
+        [$campaignA, $contact, $account, , $memberA] = $this->campaignContext(owner: $admin);
+        [$campaignB, , , , $memberB] = $this->campaignContext(owner: $admin, contact: $contact, account: $account);
+
+        foreach ([[$campaignA, $memberA, 1], [$campaignB, $memberB, 1]] as [$campaign, $member, $sequence]) {
+            ScheduledFollowUp::query()->create([
+                'campaign_id' => $campaign->id,
+                'contact_id' => $contact->id,
+                'campaign_contact_id' => $member->id,
+                'sequence' => $sequence,
+                'status' => ScheduledFollowUp::STATUS_PENDING,
+                'scheduled_for' => now()->addDay(),
+                'timezone' => 'Africa/Blantyre',
+            ]);
+        }
+
+        $reply = EmailMessage::query()->create([
+            'contact_id' => $contact->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+            'subject' => 'Re: Introduction',
+            'body_text' => 'Thank you, this is relevant. Please call me.',
+            'from_email' => $contact->email,
+            'to_email' => $account->email,
+            'received_at' => now(),
+            'needs_review' => true,
+            'review_status' => 'pending',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(ResponsesIndex::class)
+            ->call('openReview', $reply->id)
+            ->set('matchCampaignId', $campaignA->id)
+            ->call('match')
+            ->assertHasNoErrors();
+
+        $this->assertSame(ScheduledFollowUp::STATUS_CANCELLED, ScheduledFollowUp::query()
+            ->where('campaign_contact_id', $memberA->id)->sole()->status);
+        $this->assertSame(ScheduledFollowUp::STATUS_PENDING, ScheduledFollowUp::query()
+            ->where('campaign_contact_id', $memberB->id)->sole()->status);
+        $this->assertSame(CampaignContact::STATUS_RESPONDED, $memberA->fresh()->status);
+        $this->assertSame(Contact::STATUS_RESPONDED, $contact->fresh()->status);
+        $this->assertFalse((bool) $reply->fresh()->needs_review);
+    }
+
+    public function test_tracking_pixel_requires_a_valid_signature(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $message = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_SENT,
+            'tracking_enabled' => true,
+            'tracking_token' => 'track-'.uniqid(),
+        ]);
+
+        $this->get('/t/open/'.$message->tracking_token)->assertForbidden();
+        $this->assertSame(0, $message->fresh()->open_count);
+
+        $signed = \Illuminate\Support\Facades\URL::signedRoute('tracking.open', [
+            'message' => $message->tracking_token,
+        ]);
+
+        $this->get($signed)->assertOk()->assertHeader('Content-Type', 'image/gif');
+        $this->assertSame(1, $message->fresh()->open_count);
+    }
+
+    public function test_guests_are_redirected_from_application_pages(): void
+    {
+        $this->get('/campaigns')->assertRedirect('/login');
+        $this->get('/reports')->assertRedirect('/login');
+        $this->get('/audit-log')->assertRedirect('/login');
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+
+        return $user;
+    }
+
+    /**
+     * @return array{0: Campaign, 1: Contact, 2: EmailAccount, 3: Campaign, 4: CampaignContact, 5: ?FollowUpRule}
+     */
+    private function campaignContext(
+        bool $withRule = false,
+        ?User $owner = null,
+        ?Contact $contact = null,
+        ?EmailAccount $account = null,
+        string $suffix = '',
+    ): array {
+        $owner ??= $this->admin();
+
+        $account ??= EmailAccount::query()->create([
+            'name' => 'Test mailbox '.$suffix,
+            'email' => 'outreach'.($suffix ?: uniqid()).'@example.test',
+            'from_name' => 'ITES Test',
+            'smtp_host' => 'smtp.example.test',
+            'smtp_username' => 'test',
+            'smtp_password' => 'secret',
+            'imap_host' => 'imap.example.test',
+            'imap_username' => 'test',
+            'imap_password' => 'secret',
+            'is_active' => true,
+        ]);
+
+        $contact ??= Contact::query()->create([
+            'first_name' => 'Test',
+            'last_name' => 'Contact '.$suffix,
+            'email' => 'contact'.($suffix ?: uniqid()).'@example.test',
+            'status' => Contact::STATUS_CONTACTED,
+        ]);
+
+        $rule = null;
+
+        if ($withRule) {
+            $rule = FollowUpRule::query()->create([
+                'name' => 'Test sequence '.$suffix,
+                'is_active' => true,
+                'is_default' => false,
+                'use_working_days' => false,
+                'max_follow_ups' => 3,
+                'sending_window_start' => '08:00',
+                'sending_window_end' => '17:00',
+                'timezone' => 'Africa/Blantyre',
+            ]);
+
+            foreach ([2, 3, 4] as $index => $delay) {
+                $rule->steps()->create([
+                    'sequence' => $index + 1,
+                    'delay_days' => $delay,
+                    'email_template_id' => null,
+                ]);
+            }
+        }
+
+        $campaign = Campaign::query()->create([
+            'name' => 'Test campaign '.$suffix,
+            'email_account_id' => $account->id,
+            'follow_up_rule_id' => $rule?->id,
+            'owner_id' => $owner->id,
+            'subject' => 'Test subject',
+            'status' => Campaign::STATUS_ACTIVE,
+            'follow_up_enabled' => $withRule,
+            'max_follow_ups' => $withRule ? 3 : 0,
+            'sending_window_start' => '00:00',
+            'sending_window_end' => '23:59',
+            'timezone' => 'Africa/Blantyre',
+        ]);
+
+        $member = CampaignContact::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'status' => CampaignContact::STATUS_SENT,
+            'initial_sent_at' => now(),
+        ]);
+
+        return [$campaign, $contact, $account, $campaign, $member, $rule];
+    }
+}
