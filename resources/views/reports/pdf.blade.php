@@ -47,7 +47,7 @@
             <td>
                 <span class="stat-label">Emails sent</span>
                 <span class="stat-value">{{ number_format($summary['sent'] ?? 0) }}</span>
-                <span class="stat-caption">{{ number_format($summary['initial_sent'] ?? 0) }} initial · {{ number_format($summary['follow_ups_sent'] ?? 0) }} follow-ups</span>
+                <span class="stat-caption">{{ number_format($summary['initial_sent'] ?? 0) }} initial · {{ number_format($summary['follow_ups_sent'] ?? 0) }} repeat emails</span>
             </td>
             <td>
                 <span class="stat-label">Replies</span>

@@ -26,7 +26,7 @@
                             <input type="tel" class="form-control @error('phone') is-invalid @enderror" wire:model="phone" autocomplete="tel">
                         </x-field>
 
-                        <x-field label="Timezone" name="timezone" class="field-full" hint="Sending windows and deadline reminders use your local time.">
+                        <x-field label="Timezone" name="timezone" class="field-full" hint="Sending windows and reporting periods use your local time.">
                             <select class="form-select @error('timezone') is-invalid @enderror" wire:model="timezone">
                                 @foreach ($timezones as $timezone)
                                     <option value="{{ $timezone }}">{{ $timezone }}</option>

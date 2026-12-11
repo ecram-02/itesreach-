@@ -5,10 +5,10 @@ namespace App\Livewire\Campaigns;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
-use App\Models\EmailMessage;
 use App\Models\ScheduledFollowUp;
 use App\Services\AuditLogger;
 use App\Services\CampaignSendingService;
+use App\Services\SendingGuard;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -34,6 +34,7 @@ class Show extends Component
     {
         $this->authorize('view', $campaign);
         $this->campaign = $campaign;
+        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'template', 'followUpRule']);
     }
 
     public function updatedRecipientSearch(): void
@@ -117,7 +118,7 @@ class Show extends Component
             $this->campaign->refresh();
             app(AuditLogger::class)->log('campaign.cancelled', $this->campaign);
 
-            $this->dispatch('notify', type: 'success', message: 'Campaign cancelled and pending follow-ups cleared.');
+            $this->dispatch('notify', type: 'success', message: 'Campaign cancelled and pending repeat emails cleared.');
         } catch (\Throwable $exception) {
             $this->dispatch('notify', type: 'danger', message: $exception->getMessage());
         }
@@ -218,9 +219,10 @@ class Show extends Component
     public function render()
     {
         $this->campaign->refresh();
+        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'template', 'followUpRule']);
 
         $recipients = $this->campaign->campaignContacts()
-            ->with(['contact.organisation', 'assignedOfficer'])
+            ->with(['contact', 'assignedOfficer'])
             ->when($this->recipientSearch !== '', function ($query) {
                 $term = '%'.trim($this->recipientSearch).'%';
                 $query->whereHas('contact', fn ($inner) => $inner
@@ -237,14 +239,12 @@ class Show extends Component
             ->visibleTo(auth()->user())
             ->eligibleForOutreach()
             ->whereNotIn('id', $existingIds)
-            ->with('organisation')
             ->when($this->contactSearch !== '', function ($query) {
                 $term = '%'.trim($this->contactSearch).'%';
                 $query->where(fn ($inner) => $inner
                     ->where('first_name', 'like', $term)
                     ->orWhere('last_name', 'like', $term)
-                    ->orWhere('email', 'like', $term)
-                    ->orWhereHas('organisation', fn ($org) => $org->where('name', 'like', $term)));
+                    ->orWhere('email', 'like', $term));
             })
             ->orderBy('first_name')
             ->limit(8)
@@ -254,29 +254,35 @@ class Show extends Component
             'recipients' => $this->campaign->campaignContacts()->count(),
             'sent' => $this->campaign->messages()->outgoing()->successful()->count(),
             'responses' => $this->campaign->messages()->incoming()->count(),
-            'failed' => $this->campaign->messages()->outgoing()->whereIn('status', [EmailMessage::STATUS_FAILED, EmailMessage::STATUS_BOUNCED])->count(),
-            'pending_follow_ups' => $this->campaign->scheduledFollowUps()->where('status', ScheduledFollowUp::STATUS_PENDING)->count(),
+            'responded' => $this->campaign->campaignContacts()->whereNotNull('responded_at')->count(),
+            'no_response' => $this->campaign->campaignContacts()->whereNotNull('initial_sent_at')->whereNull('responded_at')->count(),
         ];
 
-        $recentMessages = $this->campaign->messages()
+        $recentResponses = $this->campaign->messages()
+            ->incoming()
             ->with('contact')
-            ->latest('created_at')
-            ->limit(8)
+            ->latest('received_at')
+            ->latest('id')
+            ->limit(5)
             ->get();
 
-        $followUps = $this->campaign->scheduledFollowUps()
+        $nextSend = $this->campaign->scheduledFollowUps()
             ->with(['contact', 'step.template'])
+            ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->orderBy('scheduled_for')
-            ->limit(8)
-            ->get();
+            ->first();
+
+        $unsentRecipients = $this->campaign->campaignContacts()->whereNull('initial_sent_at')->count();
 
         return view('livewire.campaigns.show', [
             'recipients' => $recipients,
             'availableContacts' => $availableContacts,
             'availableCount' => Contact::query()->visibleTo(auth()->user())->eligibleForOutreach()->whereNotIn('id', $existingIds)->count(),
             'stats' => $stats,
-            'recentMessages' => $recentMessages,
-            'followUps' => $followUps,
+            'recentResponses' => $recentResponses,
+            'nextSend' => $nextSend,
+            'unsentRecipients' => $unsentRecipients,
+            'nextWindowAt' => app(SendingGuard::class)->nextWindowAt($this->campaign),
         ]);
     }
 }

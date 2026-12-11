@@ -40,14 +40,14 @@ class QueueCampaignEmails implements ShouldQueue
             return;
         }
 
-        if (! $campaign->template || ! $campaign->emailAccount?->is_active) {
+        if (trim((string) $campaign->body_html) === '' || ! $campaign->emailAccount?->is_active) {
             return;
         }
 
         $existingIds = $campaign->campaignContacts()->pluck('contact_id');
 
         $campaign->campaignContacts()
-            ->with(['contact.organisation'])
+            ->with(['contact'])
             ->where('status', CampaignContact::STATUS_PENDING)
             ->whereNull('initial_sent_at')
             ->whereIn('contact_id', $existingIds)

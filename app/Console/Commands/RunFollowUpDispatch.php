@@ -11,12 +11,12 @@ class RunFollowUpDispatch extends Command
 {
     protected $signature = 'automation:dispatch-follow-ups';
 
-    protected $description = 'Queue every follow-up that is due, applying campaign, suppression and sending-window rules.';
+    protected $description = 'Queue every repeat email that is due, applying campaign, suppression and sending-window rules.';
 
     public function handle(ApplicationSettingsService $settings): int
     {
         if (! $settings->boolean('automation.enabled', true) || ! $settings->boolean('automation.follow_ups_enabled', true)) {
-            $this->info('Follow-up automation is disabled.');
+            $this->info('Repeat email automation is disabled.');
 
             return self::SUCCESS;
         }
@@ -32,7 +32,7 @@ class RunFollowUpDispatch extends Command
 
         DispatchDueFollowUps::dispatch();
 
-        $this->info($due.' due follow-up(s) queued for dispatch.');
+        $this->info($due.' due repeat email(s) queued for dispatch.');
 
         return self::SUCCESS;
     }

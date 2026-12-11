@@ -3,6 +3,9 @@
 namespace App\Livewire\Auth;
 
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -20,6 +23,18 @@ class ForgotPassword extends Component
         $this->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
         ]);
+
+        $key = Str::transliterate(Str::lower($this->email).'|'.request()->ip());
+
+        if (RateLimiter::tooManyAttempts($key, 3)) {
+            $seconds = RateLimiter::availableIn($key);
+
+            throw ValidationException::withMessages([
+                'email' => "Too many reset requests. Please try again in {$seconds} seconds.",
+            ]);
+        }
+
+        RateLimiter::hit($key, 300);
 
         Password::sendResetLink(['email' => strtolower($this->email)]);
 

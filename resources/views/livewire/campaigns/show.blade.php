@@ -10,10 +10,17 @@
         eyebrow="Outreach · Campaign"
         :title="$campaign->name"
         :description="$campaign->subject"
-        :back="route('campaigns.index')"
-        back-label="Back to campaigns"
+        :breadcrumbs="[
+            ['label' => 'Campaigns', 'url' => route('campaigns.index')],
+            ['label' => $campaign->name],
+        ]"
     >
         <x-slot:actions>
+            <a href="{{ route('reports.campaign.pdf', $campaign) }}" class="button button-secondary">
+                <x-icon name="download" :size="14" />
+                Download report
+            </a>
+
             @can('update', $campaign)
                 <a href="{{ route('campaigns.edit', $campaign) }}" class="button button-secondary">
                     <x-icon name="edit" :size="14" />
@@ -36,7 +43,7 @@
                         <x-confirm-button
                             action="launch"
                             title="Launch this campaign?"
-                            message="The campaign will become active. Initial emails will be queued within the campaign sending window and follow-ups will run automatically unless the contact replies."
+                            message="The campaign will become active. Initial emails will be queued within the campaign sending window and repeat emails will run automatically unless the contact replies."
                             confirm-label="Launch campaign"
                             variant="teal"
                             icon="play"
@@ -58,7 +65,7 @@
                     <x-confirm-button
                         action="pause"
                         title="Pause this campaign?"
-                        message="Queued emails will stop sending and pending follow-ups will not be dispatched until the campaign is resumed."
+                        message="Queued emails will stop sending and pending repeat emails will not be dispatched until the campaign is resumed."
                         confirm-label="Pause campaign"
                         variant="warning"
                         icon="pause"
@@ -83,7 +90,7 @@
                     <x-confirm-button
                         action="cancelCampaign"
                         title="Cancel this campaign?"
-                        message="Sending stops immediately and all pending follow-ups for this campaign are cancelled. Sent messages and history are kept."
+                        message="Sending stops immediately and all pending repeat emails for this campaign are cancelled. Sent messages and history are kept."
                         confirm-label="Cancel campaign"
                         variant="danger"
                         icon="stop"
@@ -109,7 +116,6 @@
         <div class="detail-hero-chips" style="margin-top: 0;">
             <x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" />
             <span class="badge">{{ $campaign->emailAccount?->name ?? 'No sending account' }}</span>
-            <span class="badge">Owner · {{ $campaign->owner?->name ?? 'Unassigned' }}</span>
             @if ($campaign->start_date)
                 <span class="badge">Starts {{ $campaign->start_date->format('j M Y') }}</span>
             @endif
@@ -132,9 +138,54 @@
     <div class="stat-grid stat-grid-compact">
         <x-stat-card label="Audience" :value="number_format($stats['recipients'])" icon="users" tone="blue" caption="contacts in this campaign" />
         <x-stat-card label="Emails sent" :value="number_format($stats['sent'])" icon="send" tone="teal" :caption="'of '.number_format($stats['recipients']).' planned recipients'" />
-        <x-stat-card label="Replies received" :value="number_format($stats['responses'])" icon="reply" tone="green" :caption="$stats['sent'] > 0 ? round(($stats['responses'] / max($stats['sent'], 1)) * 100, 1).'% response rate' : 'No sends yet'" />
-        <x-stat-card label="Needs attention" :value="number_format($stats['failed'])" icon="alert-triangle" tone="red" :caption="$stats['pending_follow_ups'].' follow-ups scheduled'" />
+        <x-stat-card label="Responded" :value="number_format($stats['responded'])" icon="reply" tone="green" :caption="$stats['sent'] > 0 ? round(($stats['responded'] / max($stats['sent'], 1)) * 100, 1).'% of sent emails · '.$stats['responses'].' '.Str::plural('reply', $stats['responses']).' stored' : 'No sends yet'" />
+        <x-stat-card label="No response" :value="number_format($stats['no_response'])" icon="clock" tone="orange" :caption="$stats['no_response'] > 0 ? ($nextSend ? 'Next email '.$nextSend->scheduled_for->timezone($campaign->timezone ?: app(\App\Services\ApplicationSettingsService::class)->timezone())->format('j M, H:i') : 'No repeat email scheduled') : ($stats['responded'] > 0 ? 'Everyone who received the first email has replied' : 'No one is waiting for a first reply')" />
     </div>
+
+    @if ($stats['sent'] > 0 || $recentResponses->isNotEmpty())
+        <x-panel title="Recent responses" description="Who replied and what they said." flush class="section-spaced">
+        <x-slot:actions>
+            <a href="{{ route('responses.index') }}" class="button button-secondary button-small">
+                <x-icon name="reply" :size="13" />
+                All responses
+            </a>
+        </x-slot:actions>
+
+        @if ($recentResponses->isEmpty())
+            <x-empty-state
+                compact
+                icon="reply"
+                title="No responses yet"
+                description="Replies detected in the sending mailbox will appear here with the responder and their message."
+            />
+        @else
+            <div class="response-feed">
+                @foreach ($recentResponses as $reply)
+                    <article class="response-card" wire:key="campaign-response-{{ $reply->id }}">
+                        <div class="response-card-head">
+                            <div class="response-person">
+                                <span class="avatar">{{ $reply->contact?->initials() ?? 'R' }}</span>
+                                <div class="response-person-copy">
+                                    <strong>{{ $reply->contact?->full_name ?? $reply->from_name ?? $reply->from_email }}</strong>
+                                    <small>{{ $reply->from_email }}</small>
+                                    <div class="response-context">
+                                        <x-status-pill tone="success" label="Responded" />
+                                        <span class="muted-small">{{ $reply->displaySubject() }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="response-when">
+                                {{ ($reply->received_at ?? $reply->created_at)?->format('j M Y') }}<br>
+                                {{ ($reply->received_at ?? $reply->created_at)?->format('H:i') }}
+                            </div>
+                        </div>
+                        <blockquote class="response-quote">{{ $reply->responseText(420) ?: 'No readable text was found in this reply.' }}</blockquote>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+    </x-panel>
+    @endif
 
     <div class="content-grid">
         <div class="stack">
@@ -175,13 +226,13 @@
                     </x-empty-state>
                 @else
                     <div class="table-wrap">
-                        <table class="data-table" style="min-width: 680px;">
+                        <table class="data-table">
                             <thead>
                                 <tr>
                                     <th>Contact</th>
-                                    <th>Organisation</th>
                                     <th>Status</th>
                                     <th>Last contact</th>
+                                    <th>Next email</th>
                                     <th class="row-actions">Actions</th>
                                 </tr>
                             </thead>
@@ -197,9 +248,20 @@
                                                 </span>
                                             </div>
                                         </td>
-                                        <td>{{ $member->contact?->organisation?->name ?? '—' }}</td>
                                         <td><x-status-pill :tone="$member->statusTone()" :label="$member->statusLabel()" /></td>
                                         <td class="numeric">{{ $member->last_contacted_at?->diffForHumans(short: true) ?? 'Not contacted' }}</td>
+                                        <td class="numeric mobile-show">
+                                            <span class="mobile-label">Next email</span>
+                                            @if ($member->responded_at)
+                                                <span class="muted-small">Stopped after reply</span>
+                                            @elseif ($member->next_follow_up_at)
+                                                {{ $member->next_follow_up_at->timezone($campaign->timezone ?: app(\App\Services\ApplicationSettingsService::class)->timezone())->format('j M, H:i') }}
+                                            @elseif ($member->initial_sent_at === null)
+                                                <span class="muted-small">After first email</span>
+                                            @else
+                                                <span class="muted-small">Not scheduled</span>
+                                            @endif
+                                        </td>
                                         <td class="row-actions">
                                             @if ($canManageRecipients && $member->initial_sent_at === null)
                                                 <x-confirm-button
@@ -229,135 +291,81 @@
                     </div>
                 @endif
             </x-panel>
-
-            <x-panel title="Recent email activity" description="Messages generated by this campaign, newest first." flush>
-                @if ($recentMessages->isEmpty())
-                    <x-empty-state compact icon="mail" title="No email activity" description="Messages appear here after the campaign is launched." />
-                @else
-                    <div class="table-wrap">
-                        <table class="data-table" style="min-width: 640px;">
-                            <thead>
-                                <tr>
-                                    <th>Direction</th>
-                                    <th>Contact</th>
-                                    <th>Subject</th>
-                                    <th>Status</th>
-                                    <th>When</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($recentMessages as $message)
-                                    <tr wire:key="campaign-message-{{ $message->id }}">
-                                        <td>
-                                            <span class="inline">
-                                                <x-icon :name="$message->isIncoming() ? 'reply' : 'send'" :size="13" style="color: {{ $message->isIncoming() ? '#0f8f83' : '#2563eb' }};" />
-                                                {{ $message->isIncoming() ? 'Reply' : 'Sent' }}
-                                            </span>
-                                        </td>
-                                        <td>{{ $message->contact?->full_name ?? 'Unknown' }}</td>
-                                        <td class="cell-truncate" style="max-width: 230px;">{{ $message->subject }}</td>
-                                        <td><x-status-pill :tone="$message->statusTone()" :label="str($message->status)->title()" /></td>
-                                        <td class="numeric">{{ ($message->sent_at ?? $message->received_at ?? $message->created_at)?->diffForHumans(short: true) }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </x-panel>
-
-            <x-panel title="Follow-up schedule" description="Automated steps waiting to be sent. Replies to this campaign cancel remaining steps." flush>
-                @if ($followUps->isEmpty())
-                    <x-empty-state compact icon="repeat" title="No follow-ups scheduled" description="Follow-ups are scheduled after the initial email is sent successfully." />
-                @else
-                    <div class="table-wrap">
-                        <table class="data-table" style="min-width: 560px;">
-                            <thead>
-                                <tr>
-                                    <th>Contact</th>
-                                    <th>Step</th>
-                                    <th>Scheduled for</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($followUps as $followUp)
-                                    <tr wire:key="campaign-follow-up-{{ $followUp->id }}">
-                                        <td>{{ $followUp->contact?->full_name ?? 'Deleted contact' }}</td>
-                                        <td>
-                                            <span class="cell-title">Step {{ $followUp->sequence }}</span>
-                                            <small>{{ $followUp->step?->template?->name ?? 'No template' }}</small>
-                                        </td>
-                                        <td class="numeric">{{ $followUp->scheduled_for?->format('j M Y, H:i') }}</td>
-                                        <td><x-status-pill tone="{{ $followUp->status === 'pending' ? 'info' : 'muted' }}" :label="str($followUp->status)->title()" /></td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </x-panel>
         </div>
 
         <div class="stack">
+            <x-panel title="Next scheduled email" description="The next repeat email due for this campaign.">
+                @if ($nextSend)
+                    <div class="meta-card" style="margin-bottom: 10px;">
+                        <small>Due {{ $nextSend->scheduled_for->timezone($campaign->timezone ?: app(\App\Services\ApplicationSettingsService::class)->timezone())->format('l, j M Y \a\t H:i') }}</small>
+                        <strong>{{ $nextSend->contact?->full_name ?? 'Deleted contact' }}</strong>
+                        <span class="muted-small">
+                            Step {{ $nextSend->sequence }}
+                            @if ($nextSend->step?->template)
+                                · {{ $nextSend->step->template->name }}
+                            @else
+                                · Same as campaign
+                            @endif
+                        </span>
+                    </div>
+                    <a href="{{ route('follow-ups.index') }}" class="button button-secondary button-small">View repeat email schedule</a>
+                @elseif ($running && $unsentRecipients > 0)
+                    <div class="meta-card" style="margin-bottom: 10px;">
+                        <small>Waiting for the sending window</small>
+                        <strong>{{ number_format($unsentRecipients) }} {{ Str::plural('recipient', $unsentRecipients) }} still to receive the initial email</strong>
+                        <span class="muted-small">
+                            @if ($nextWindowAt)
+                                Next window opens {{ $nextWindowAt->format('D, j M \a\t H:i') }}.
+                            @else
+                                The campaign is inside its sending window ({{ $campaign->sending_window_start }}–{{ $campaign->sending_window_end }}), so queued email can send now.
+                            @endif
+                        </span>
+                    </div>
+                @else
+                    <p class="muted-small" style="margin: 0;">
+                        {{ $campaign->status === \App\Models\Campaign::STATUS_CANCELLED
+                            ? 'This campaign was cancelled, so no emails remain queued.'
+                            : 'No further emails are due for this campaign.' }}
+                    </p>
+                    <a href="{{ route('follow-ups.index') }}" class="button button-ghost button-small" style="margin-top: 10px;">
+                        <x-icon name="repeat" :size="13" />
+                        View repeat emails
+                    </a>
+                @endif
+            </x-panel>
+
             <x-panel title="Campaign settings">
                 <dl class="detail-list">
                     <div class="detail-row">
+                        <dt>Creator</dt>
+                        <dd>
+                            Created by {{ $campaign->creator?->name ?? 'Unknown' }}
+                            <small>{{ $campaign->created_at?->format('j M Y') }}</small>
+                        </dd>
+                    </div>
+                    @if ($campaign->owner && $campaign->creator && $campaign->owner->id !== $campaign->creator->id)
+                        <div class="detail-row">
+                            <dt>Owner</dt>
+                            <dd>{{ $campaign->owner->name }}</dd>
+                        </div>
+                    @endif
+                    <div class="detail-row">
                         <dt>Sending account</dt>
-                        <dd>{{ $campaign->emailAccount?->name ?? 'Not set' }}</dd>
+                        <dd>
+                            {{ $campaign->emailAccount?->name ?? 'Not set' }}
+                            <small>{{ $campaign->emailAccount?->email }}</small>
+                        </dd>
                     </div>
                     <div class="detail-row">
-                        <dt>From address</dt>
-                        <dd>{{ $campaign->emailAccount?->email ?? '—' }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Initial template</dt>
-                        <dd>{{ $campaign->template?->name ?? 'Not set' }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Follow-up rule</dt>
-                        <dd>{{ $campaign->followUpRule?->name ?? 'Disabled' }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Follow-up limit</dt>
-                        <dd>{{ $campaign->follow_up_enabled ? ($campaign->max_follow_ups ?? $campaign->followUpRule?->max_follow_ups ?? 0).' steps' : 'Off' }}</dd>
+                        <dt>Repeat emails</dt>
+                        <dd>{{ $campaign->follow_up_enabled ? ($campaign->followUpRule?->name ?? 'Enabled') : 'Off' }}</dd>
                     </div>
                     <div class="detail-row">
                         <dt>Sending window</dt>
-                        <dd>{{ $campaign->sending_window_start }}–{{ $campaign->sending_window_end }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Timezone</dt>
-                        <dd>{{ $campaign->timezone }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Daily limit</dt>
-                        <dd>{{ $campaign->daily_limit_override ? number_format($campaign->daily_limit_override) : 'Account default' }}</dd>
-                    </div>
-                    <div class="detail-row">
-                        <dt>Tracking</dt>
-                        <dd>
-                            {{ $campaign->tracking_opens ? 'Opens' : 'No opens' }}
-                            ·
-                            {{ $campaign->tracking_clicks ? 'Clicks' : 'No clicks' }}
-                        </dd>
+                        <dd>{{ $campaign->sending_window_start }}–{{ $campaign->sending_window_end }} · {{ $campaign->timezone }}</dd>
                     </div>
                 </dl>
             </x-panel>
-
-            @if ($campaign->objective || $campaign->description)
-                <x-panel title="Campaign brief">
-                    @if ($campaign->objective)
-                        <div class="meta-card" style="margin-bottom: 10px;">
-                            <small>Objective</small>
-                            <strong>{{ $campaign->objective }}</strong>
-                        </div>
-                    @endif
-                    @if ($campaign->description)
-                        <p class="muted-small" style="margin: 0; white-space: pre-line;">{{ $campaign->description }}</p>
-                    @endif
-                </x-panel>
-            @endif
         </div>
     </div>
 
@@ -370,7 +378,7 @@
     >
         <label class="table-search" style="width: 100%; margin-bottom: 12px;">
             <x-icon name="search" :size="14" />
-            <input type="search" wire:model.live.debounce.300ms="contactSearch" placeholder="Search by name, email or organisation…" aria-label="Search contacts to add">
+            <input type="search" wire:model.live.debounce.300ms="contactSearch" placeholder="Search by name or email…" aria-label="Search contacts to add">
         </label>
 
         @error('selectedContacts')
@@ -395,7 +403,7 @@
                         <span class="avatar" style="width:30px;height:30px;flex-basis:30px;font-size:9px;">{{ $contact->initials() }}</span>
                         <span style="flex:1; min-width:0;">
                             <span class="cell-title" style="display:block;">{{ $contact->full_name }}</span>
-                            <small class="cell-subtitle">{{ $contact->email }}{{ $contact->organisation ? ' · '.$contact->organisation->name : '' }}</small>
+                            <small class="cell-subtitle">{{ $contact->email }}</small>
                         </span>
                         <x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" />
                     </label>

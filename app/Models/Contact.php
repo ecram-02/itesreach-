@@ -26,7 +26,6 @@ class Contact extends Model
         'first_name',
         'last_name',
         'email',
-        'organisation_id',
         'position',
         'phone',
         'country',
@@ -48,11 +47,6 @@ class Contact extends Model
             'last_responded_at' => 'datetime',
             'unsubscribed_at' => 'datetime',
         ];
-    }
-
-    public function organisation(): BelongsTo
-    {
-        return $this->belongsTo(Organisation::class);
     }
 
     public function assignedOfficer(): BelongsTo

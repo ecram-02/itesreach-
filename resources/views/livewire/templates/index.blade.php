@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Content"
         title="Email templates"
-        description="Reusable initial and follow-up messages. Merge variables such as @{{ first_name }} and @{{ organisation }} are replaced per recipient at send time."
+        description="Optional reusable content for signatures and repeat emails. These are sent after the campaign email, not instead of it."
     >
         <x-slot:actions>
             @can('templates.create')
@@ -37,7 +37,7 @@
             <x-empty-state
                 icon="template"
                 :title="$search !== '' || $type !== '' ? 'No templates match' : 'No templates yet'"
-                :description="$search !== '' || $type !== '' ? 'Try a different search or type.' : 'Create your first initial-email template, then add follow-up templates for the automation sequence.'"
+                :description="$search !== '' || $type !== '' ? 'Try a different search or type.' : 'Templates are optional. Create one if you want reusable content for signatures or repeat emails.'"
             >
                 @can('templates.create')
                     <button type="button" class="button button-primary button-small" wire:click="openCreate">New template</button>
@@ -67,7 +67,7 @@
                                 <td><span class="badge">{{ $template->typeLabel() }}</span></td>
                                 <td class="cell-truncate" style="max-width: 260px;">{{ $template->subject }}</td>
                                 <td class="numeric">{{ number_format($template->campaigns_count) }}</td>
-                                <td><x-status-pill tone="{{ $template->is_active ? 'success' : 'muted' }}" :label="$template->is_active ? 'Active' : 'Inactive'" /></td>
+                                <td class="mobile-show"><x-status-pill tone="{{ $template->is_active ? 'success' : 'muted' }}" :label="$template->is_active ? 'Active' : 'Inactive'" /></td>
                                 <td class="numeric">{{ $template->updated_at?->diffForHumans(short: true) }}</td>
                                 <td class="row-actions">
                                     <div class="action-group" style="justify-content: flex-end;">
@@ -153,7 +153,7 @@
 
         <div class="form-note section-spaced">
             <x-icon name="info" :size="14" />
-            <span>Available variables: <code>@{{first_name}}</code>, <code>@{{last_name}}</code>, <code>@{{full_name}}</code>, <code>@{{email}}</code>, <code>@{{organisation}}</code>, <code>@{{position}}</code>, <code>@{{category}}</code>, <code>@{{country}}</code>, <code>@{{campaign_name}}</code>, <code>@{{assigned_officer}}</code>, <code>@{{unsubscribe_url}}</code>.</span>
+            <span>Available variables: <code>first_name</code>, <code>last_name</code>, <code>full_name</code>, <code>email</code>, <code>position</code>, <code>category</code>, <code>country</code>, <code>campaign_name</code>, <code>assigned_officer</code>.</span>
         </div>
 
         <x-slot:footer>

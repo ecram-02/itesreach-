@@ -102,26 +102,26 @@ class DatabaseSeeder extends Seeder
             'initial' => [
                 'name' => 'Partnership introduction',
                 'type' => EmailTemplate::TYPE_INITIAL,
-                'subject' => 'A closer look at {{organisation}} and ITES',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I hope you are well. I am reaching out from ITES because of the work {{organisation}} is doing in your sector.</p><p>We help organisations strengthen their technology, security and digital operations. I would value the opportunity to understand your priorities and explore whether there is a useful fit.</p><p>Would you be open to a short conversation in the coming days?</p>',
+                'subject' => 'A closer look at ITES',
+                'body_html' => '<p>Dear {{first_name}},</p><p>I hope you are well. I am reaching out from ITES because of the work your team is doing in your sector.</p><p>We help organisations strengthen their technology, security and digital operations. I would value the opportunity to understand your priorities and explore whether there is a useful fit.</p><p>Would you be open to a short conversation in the coming days?</p>',
             ],
             'first' => [
-                'name' => 'First follow-up',
+                'name' => 'First repeat',
                 'type' => EmailTemplate::TYPE_FIRST_FOLLOW_UP,
-                'subject' => 'Following up: {{organisation}}',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I wanted to follow up on my earlier note about how ITES may be able to support {{organisation}}.</p><p>If a brief conversation would be useful, simply reply with a time that works for you. If this is not a priority right now, let me know and I will close the loop.</p>',
+                'subject' => 'A quick note from ITES',
+                'body_html' => '<p>Dear {{first_name}},</p><p>I wanted to share a short note after my earlier message about how ITES may be able to support your team.</p><p>If a brief conversation would be useful, simply reply with a time that works for you. If this is not a priority right now, let me know and I will close the loop.</p>',
             ],
             'second' => [
-                'name' => 'Second follow-up',
+                'name' => 'Second repeat',
                 'type' => EmailTemplate::TYPE_SECOND_FOLLOW_UP,
-                'subject' => 'One more note for {{organisation}}',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I am keeping this note short. We work with organisations on practical technology improvements, and I believe a brief exchange could be worthwhile for {{organisation}}.</p><p>Would it help if I shared a short overview of our work before we speak?</p>',
+                'subject' => 'One more note from ITES',
+                'body_html' => '<p>Dear {{first_name}},</p><p>I am keeping this note short. We work with organisations on practical technology improvements, and I believe a brief exchange could be worthwhile for your team.</p><p>Would it help if I shared a short overview of our work before we speak?</p>',
             ],
             'final' => [
-                'name' => 'Final follow-up',
+                'name' => 'Final repeat',
                 'type' => EmailTemplate::TYPE_FINAL_FOLLOW_UP,
-                'subject' => 'Closing the loop with {{organisation}}',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I have not heard back, so I will not keep following up. If the timing changes, feel free to reply to this email and we can reconnect.</p><p>Thank you for your time.</p>',
+                'subject' => 'Closing the loop with ITES',
+                'body_html' => '<p>Dear {{first_name}},</p><p>I have not heard back, so I will not send another note. If the timing changes, feel free to reply to this email and we can reconnect.</p><p>Thank you for your time.</p>',
             ],
         ];
 
@@ -150,9 +150,9 @@ class DatabaseSeeder extends Seeder
     private function seedFollowUpRule(array $templates): void
     {
         $rule = FollowUpRule::query()->firstOrCreate(
-            ['name' => 'Standard three-step follow-up'],
+            ['name' => 'Standard three-step repeat schedule'],
             [
-                'description' => 'A measured, business-hours follow-up sequence that stops when a reply is received.',
+                'description' => 'A measured, business-hours sequence that sends a similar email until a reply is received.',
                 'is_active' => true,
                 'is_default' => true,
                 'use_working_days' => true,

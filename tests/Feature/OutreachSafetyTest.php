@@ -15,8 +15,10 @@ use App\Models\ScheduledFollowUp;
 use App\Models\Suppression;
 use App\Models\User;
 use App\Models\WeeklyReport;
+use App\Services\EmailRenderer;
 use App\Services\FollowUpScheduler;
 use App\Services\ReportService;
+use App\Services\SmtpMailer;
 use App\Support\Access\RoleCatalogue;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,6 +155,123 @@ class OutreachSafetyTest extends TestCase
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->count());
         $this->assertNull($member->fresh()->next_follow_up_at);
+    }
+
+    public function test_repeat_email_falls_back_to_the_campaign_message_without_a_template(): void
+    {
+        [$campaign, $contact, , , $member] = $this->campaignContext(withRule: true);
+
+        $campaign->forceFill([
+            'body_html' => '<p>Dear {{first_name}}, this is the campaign message.</p>',
+        ])->save();
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            null,
+            $member,
+            EmailMessage::KIND_FOLLOW_UP,
+        );
+
+        $this->assertSame('Test subject', $content['subject']);
+        $this->assertStringContainsString('Dear Test, this is the campaign message.', $content['html']);
+    }
+
+    public function test_repeat_emails_send_as_fresh_messages_without_threading_headers(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext(withRule: true);
+
+        $campaign->forceFill([
+            'body_html' => '<p>Dear {{first_name}}, this is the campaign message.</p>',
+        ])->save();
+
+        $scheduled = ScheduledFollowUp::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'sequence' => 1,
+            'status' => ScheduledFollowUp::STATUS_PENDING,
+            'scheduled_for' => now()->subMinute(),
+            'timezone' => 'Africa/Blantyre',
+        ]);
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            null,
+            $member,
+            EmailMessage::KIND_FOLLOW_UP,
+        );
+
+        $message = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'scheduled_follow_up_id' => $scheduled->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_FOLLOW_UP,
+            'status' => EmailMessage::STATUS_QUEUED,
+            'subject' => $content['subject'],
+            'body_html' => $content['html'],
+            'body_text' => strip_tags($content['html']),
+            'from_email' => $account->email,
+            'to_email' => $contact->email,
+        ]);
+
+        $mailer = new class extends SmtpMailer
+        {
+            /** @var array<int, array<string, mixed>> */
+            public array $deliveries = [];
+
+            public function deliver(
+                EmailAccount $account,
+                string $toEmail,
+                string $toName,
+                string $subject,
+                string $html,
+                string $text,
+                string $messageId,
+                ?string $inReplyTo = null,
+                ?string $references = null,
+                array $headers = [],
+            ): void {
+                $this->deliveries[] = compact(
+                    'toEmail',
+                    'subject',
+                    'html',
+                    'messageId',
+                    'inReplyTo',
+                    'references',
+                    'headers',
+                );
+            }
+
+            public function messageId(EmailAccount $account): string
+            {
+                return 'repeat.'.uniqid().'@example.test';
+            }
+        };
+
+        $this->app->instance(SmtpMailer::class, $mailer);
+
+        app()->call([new SendEmailMessage($message->id), 'handle']);
+
+        $this->assertCount(1, $mailer->deliveries);
+
+        $delivery = $mailer->deliveries[0];
+
+        $this->assertSame($contact->email, $delivery['toEmail']);
+        $this->assertSame('Test subject', $delivery['subject']);
+        $this->assertStringContainsString('Dear Test, this is the campaign message.', $delivery['html']);
+        $this->assertNull($delivery['inReplyTo']);
+        $this->assertNull($delivery['references']);
+        $this->assertArrayNotHasKey('In-Reply-To', $delivery['headers']);
+        $this->assertArrayNotHasKey('References', $delivery['headers']);
+
+        $this->assertSame(EmailMessage::STATUS_SENT, $message->fresh()->status);
+        $this->assertNotNull($message->fresh()->message_id);
+        $this->assertSame(ScheduledFollowUp::STATUS_SENT, $scheduled->fresh()->status);
     }
 
     public function test_suppressed_address_cancels_a_queued_message_before_smtp(): void

@@ -19,7 +19,7 @@ class EmailAccountPolicy
         }
 
         return ($user->can('email_accounts.view') || $user->can('email_accounts.use'))
-            && ($account->user_id === null || $account->user_id === $user->id);
+            && $account->isOwnedBy($user);
     }
 
     public function create(User $user): bool
@@ -48,6 +48,6 @@ class EmailAccountPolicy
         }
 
         return $user->can('email_accounts.use')
-            && ($account->user_id === null || $account->isOwnedBy($user));
+            && $account->isOwnedBy($user);
     }
 }

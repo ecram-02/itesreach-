@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Engagement"
         title="Responses"
-        description="Replies from campaign recipients. Matched replies stop follow-ups for that campaign only; ambiguous replies stay here until a person reviews them. Unrelated inbox mail is ignored."
+        description="See who replied, what they said, and which campaign it belongs to."
     />
 
     <div class="tabs" style="margin-bottom: 16px;">
@@ -16,7 +16,7 @@
             Matched <span class="tab-count">{{ $counts['matched'] }}</span>
         </button>
         <button type="button" class="tab {{ $filter === 'auto_reply' ? 'is-active' : '' }}" wire:click="$set('filter', 'auto_reply')">
-            Auto-replies
+            Auto-replies <span class="tab-count">{{ $counts['auto_reply'] }}</span>
         </button>
     </div>
 
@@ -25,7 +25,7 @@
             <x-icon name="alert-triangle" :size="15" />
             <div>
                 <strong>{{ $counts['review'] }} {{ Str::plural('reply', $counts['review']) }} need review.</strong>
-                These messages could not be matched confidently. Reviewing them prevents follow-ups from being sent to someone who has already responded.
+                These messages could not be matched confidently. Reviewing them prevents repeat emails from being sent to someone who has already responded.
                 <button type="button" class="link-button" wire:click="$set('filter', 'review')">Review now</button>.
             </div>
         </div>
@@ -36,7 +36,7 @@
             <div class="table-toolbar-left">
                 <label class="table-search">
                     <x-icon name="search" :size="14" />
-                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search sender, subject or snippet…" aria-label="Search responses">
+                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search replies…" aria-label="Search responses">
                 </label>
             </div>
             <div class="table-toolbar-right">
@@ -48,63 +48,71 @@
             <x-empty-state
                 icon="reply"
                 :title="$filter === 'review' ? 'No replies need review' : 'No replies yet'"
-                :description="$filter === 'review' ? 'Every detected reply has been matched or reviewed.' : 'When contacts reply to campaign emails, IMAP synchronisation records them here and links them to the right campaign where possible.'"
+                :description="$filter === 'review' ? 'Every detected reply has been matched or reviewed.' : 'When contacts reply to campaign emails, mailbox sync records them here with the responder, their message and the campaign context.'"
             />
         @else
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>From</th>
-                            <th>Subject</th>
-                            <th>Campaign</th>
-                            <th>Received</th>
-                            <th>Status</th>
-                            <th class="row-actions">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($messages as $message)
-                            <tr wire:key="response-{{ $message->id }}">
-                                <td>
-                                    <span class="cell-title">{{ $message->contact?->full_name ?? $message->from_name ?? 'Unknown sender' }}</span>
+            <div class="response-feed">
+                @foreach ($messages as $message)
+                    @php
+                        $receivedAt = $message->received_at ?? $message->created_at;
+                        $isAutoReply = (bool) $message->is_auto_reply;
+                    @endphp
+                    <article class="response-card" wire:key="response-{{ $message->id }}">
+                        <div class="response-card-head">
+                            <div class="response-person">
+                                <span class="avatar">{{ $message->contact?->initials() ?? str($message->from_name ?: $message->from_email)->substr(0, 2)->upper() }}</span>
+                                <div class="response-person-copy">
+                                    <strong>{{ $message->contact?->full_name ?? $message->from_name ?? $message->from_email }}</strong>
                                     <small>{{ $message->from_email }}</small>
-                                </td>
-                                <td class="cell-truncate" style="max-width: 250px;">{{ $message->subject }}</td>
-                                <td>
-                                    @if ($message->campaign)
-                                        <a href="{{ route('campaigns.show', $message->campaign) }}" class="record-link">{{ $message->campaign->name }}</a>
-                                    @else
-                                        <span class="badge badge-amber">Unmatched</span>
-                                    @endif
-                                    @if ($message->match_method)
-                                        <small>{{ str($message->match_method)->replace('_', ' ') }} match</small>
-                                    @endif
-                                </td>
-                                <td class="numeric">{{ ($message->received_at ?? $message->created_at)?->format('j M Y, H:i') }}</td>
-                                <td>
-                                    @if ($message->needs_review)
-                                        <x-status-pill tone="warning" label="Needs review" />
-                                    @elseif ($message->review_status === 'dismissed')
-                                        <x-status-pill tone="muted" label="Dismissed" />
-                                    @elseif ($message->is_auto_reply)
-                                        <x-status-pill tone="neutral" label="Auto-reply" />
-                                    @elseif ($message->campaign_id)
-                                        <x-status-pill tone="success" label="Matched" />
-                                    @else
-                                        <x-status-pill tone="neutral" label="Recorded" />
-                                    @endif
-                                </td>
-                                <td class="row-actions">
-                                    <button type="button" class="button button-ghost button-small" wire:click="openReview({{ $message->id }})">
-                                        <x-icon name="eye" :size="13" />
-                                        Open
-                                    </button>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                                    <div class="response-context">
+                                        @if ($message->campaign)
+                                            <a href="{{ route('campaigns.show', $message->campaign) }}" class="record-link">{{ $message->campaign->name }}</a>
+                                        @else
+                                            <span class="badge badge-amber">Unmatched</span>
+                                        @endif
+
+                                        @if ($message->needs_review)
+                                            <x-status-pill tone="warning" label="Needs review" />
+                                        @elseif ($message->review_status === 'dismissed')
+                                            <x-status-pill tone="muted" label="Dismissed" />
+                                        @elseif ($isAutoReply)
+                                            <x-status-pill tone="neutral" label="Auto-reply" />
+                                        @elseif ($message->campaign_id)
+                                            <x-status-pill tone="success" label="Matched" />
+                                        @else
+                                            <x-status-pill tone="neutral" label="Recorded" />
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="response-when">
+                                {{ $receivedAt?->format('j M Y') }}<br>
+                                {{ $receivedAt?->format('H:i') }}
+                            </div>
+                        </div>
+
+                        <blockquote class="response-quote">{{ $message->responseText(500) ?: 'No readable text was found in this reply.' }}</blockquote>
+
+                        <div class="response-card-foot">
+                            <span class="muted-small inline">
+                                <x-icon name="inbox" :size="12" />
+                                {{ $message->emailAccount?->name ?? 'Mailbox unavailable' }}
+                                @if ($message->match_method)
+                                    · {{ str($message->match_method)->replace('_', ' ')->title() }} match
+                                @endif
+                            </span>
+                            <div class="action-group">
+                                @if ($message->campaign)
+                                    <a href="{{ route('campaigns.show', $message->campaign) }}" class="button button-ghost button-small">View campaign</a>
+                                @endif
+                                <button type="button" class="button button-secondary button-small" wire:click="openReview({{ $message->id }})">
+                                    <x-icon name="eye" :size="13" />
+                                    Read &amp; review
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                @endforeach
             </div>
 
             <div class="pagination-wrapper">
@@ -114,12 +122,12 @@
         @endif
     </x-panel>
 
-    <x-modal :show="$showReview" close="closeReview" title="Review reply" description="Check the message, then match it to the correct campaign or dismiss it." size="wide">
+    <x-modal :show="$showReview" close="closeReview" title="Review reply" description="Read the response, check the campaign, then match or dismiss it." size="wide">
         @if ($reviewing)
             <div class="meta-grid" style="margin-bottom: 12px;">
                 <div class="meta-card">
-                    <small>From</small>
-                    <strong>{{ $reviewing->from_name ?: $reviewing->from_email }}</strong>
+                    <small>Responder</small>
+                    <strong>{{ $reviewing->contact?->full_name ?? $reviewing->from_name ?? $reviewing->from_email }}</strong>
                     <span>{{ $reviewing->from_email }}</span>
                 </div>
                 <div class="meta-card">
@@ -127,12 +135,12 @@
                     <strong>{{ ($reviewing->received_at ?? $reviewing->created_at)?->format('j M Y, H:i') }}</strong>
                 </div>
                 <div class="meta-card">
-                    <small>Mailbox</small>
-                    <strong>{{ $reviewing->emailAccount?->name ?? 'Unavailable' }}</strong>
+                    <small>Campaign</small>
+                    <strong>{{ $reviewing->campaign?->name ?? 'Not matched' }}</strong>
                 </div>
                 <div class="meta-card">
-                    <small>Current match</small>
-                    <strong>{{ $reviewing->campaign?->name ?? 'None' }}</strong>
+                    <small>Mailbox</small>
+                    <strong>{{ $reviewing->emailAccount?->name ?? 'Unavailable' }}</strong>
                 </div>
             </div>
 
@@ -140,18 +148,18 @@
                 <div class="message-head">
                     <span class="message-direction">
                         <x-icon name="reply" :size="13" />
-                        {{ $reviewing->subject }}
+                        {{ $reviewing->displaySubject() }}
                     </span>
                     <span class="message-meta">{{ $reviewing->from_email }}</span>
                 </div>
                 <div class="message-body">
-                    {!! nl2br(e(\Illuminate\Support\Str::limit((string) ($reviewing->body_text ?: strip_tags((string) $reviewing->body_html)), 4000))) !!}
+                    {!! nl2br(e($reviewing->responseText() ?: (string) ($reviewing->body_text ?: strip_tags((string) $reviewing->body_html)))) !!}
                 </div>
             </div>
 
             @can('responses.review')
                 <div class="form-grid">
-                    <x-field label="Match to campaign" name="matchCampaignId" class="field-full" hint="Only contacts already in the campaign can be matched. This cancels remaining follow-ups for that campaign only.">
+                    <x-field label="Match to campaign" name="matchCampaignId" class="field-full" hint="Only contacts already in the campaign can be matched. This cancels remaining repeat emails for that campaign only.">
                         <select class="form-select @error('matchCampaignId') is-invalid @enderror" wire:model="matchCampaignId">
                             <option value="">Select a campaign</option>
                             @foreach ($campaigns as $campaign)
@@ -175,6 +183,9 @@
 
         <x-slot:footer>
             <button type="button" class="button button-secondary" wire:click="closeReview">Close</button>
+            @if ($reviewing?->campaign)
+                <a href="{{ route('campaigns.show', $reviewing->campaign) }}" class="button button-secondary">Open campaign</a>
+            @endif
             @can('responses.review')
                 <button type="button" class="button button-secondary" wire:click="dismiss" wire:loading.attr="disabled">Dismiss</button>
                 <button type="button" class="button button-primary" wire:click="match" wire:loading.attr="disabled" @disabled(! $reviewing?->contact_id)>

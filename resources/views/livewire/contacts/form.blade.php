@@ -27,14 +27,6 @@
                         <x-field label="Phone" name="phone" optional>
                             <input type="text" class="form-control @error('phone') is-invalid @enderror" wire:model="phone" autocomplete="tel">
                         </x-field>
-                        <x-field label="Organisation" name="organisation_id" optional>
-                            <select class="form-select @error('organisation_id') is-invalid @enderror" wire:model="organisation_id">
-                                <option value="">No organisation</option>
-                                @foreach ($organisations as $organisation)
-                                    <option value="{{ $organisation->id }}">{{ $organisation->name }}</option>
-                                @endforeach
-                            </select>
-                        </x-field>
                         <x-field label="Category" name="category" optional hint="Free-form grouping, for example sector or audience segment.">
                             <input type="text" class="form-control @error('category') is-invalid @enderror" wire:model="category" placeholder="e.g. Manufacturing">
                         </x-field>

@@ -6,12 +6,12 @@ use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailAccount;
-use App\Models\EmailTemplate;
 use App\Models\FollowUpRule;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\CampaignSendingService;
+use App\Support\EmailBody;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -36,9 +36,11 @@ class Form extends Component
 
     public string $subject = '';
 
+    public string $body_html = '';
+
     public ?int $email_account_id = null;
 
-    public ?int $email_template_id = null;
+    public string $sender_channel = 'personal';
 
     public ?int $follow_up_rule_id = null;
 
@@ -80,6 +82,7 @@ class Form extends Component
 
         if ($campaign?->exists) {
             $this->authorize('update', $campaign);
+            $campaign->loadMissing(['template', 'emailAccount']);
             $this->campaign = $campaign;
             $this->isEditing = true;
 
@@ -88,8 +91,8 @@ class Form extends Component
                 'description' => (string) $campaign->description,
                 'objective' => (string) $campaign->objective,
                 'subject' => $campaign->subject,
+                'body_html' => (string) ($campaign->body_html ?: $campaign->template?->body_html ?? ''),
                 'email_account_id' => $campaign->email_account_id,
-                'email_template_id' => $campaign->email_template_id,
                 'follow_up_rule_id' => $campaign->follow_up_rule_id,
                 'owner_id' => $campaign->owner_id,
                 'start_date' => $campaign->start_date?->toDateString(),
@@ -102,6 +105,8 @@ class Form extends Component
                 'tracking_clicks' => $campaign->tracking_clicks,
                 'daily_limit_override' => $campaign->daily_limit_override,
             ]);
+
+            $this->sender_channel = $campaign->emailAccount?->is_central ? 'central' : 'personal';
 
             return;
         }
@@ -118,37 +123,20 @@ class Form extends Component
             ->availableTo($user)
             ->where('is_active', true)
             ->orderByDesc('is_default')
+            ->orderBy('is_central')
             ->orderBy('name')
             ->value('id');
+
+        $selectedAccount = $this->email_account_id
+            ? EmailAccount::query()->find($this->email_account_id)
+            : null;
+
+        $this->sender_channel = $selectedAccount?->is_central ? 'central' : 'personal';
 
         $this->follow_up_rule_id = FollowUpRule::query()
             ->where('is_active', true)
             ->orderByDesc('is_default')
             ->value('id');
-
-        $template = EmailTemplate::query()
-            ->where('is_active', true)
-            ->where('type', EmailTemplate::TYPE_INITIAL)
-            ->orderBy('name')
-            ->first();
-
-        if ($template) {
-            $this->email_template_id = $template->id;
-            $this->subject = $template->subject;
-        }
-    }
-
-    public function updatedEmailTemplateId(): void
-    {
-        if (! $this->email_template_id) {
-            return;
-        }
-
-        $template = EmailTemplate::query()->find($this->email_template_id);
-
-        if ($template && trim($this->subject) === '') {
-            $this->subject = $template->subject;
-        }
     }
 
     public function updatedContactSearch(): void
@@ -186,6 +174,34 @@ class Form extends Component
     {
         $this->resetValidation();
         $this->step = max(1, $this->step - 1);
+    }
+
+    public function updatedSenderChannel(string $value): void
+    {
+        $this->resetValidation('email_account_id');
+
+        $accounts = EmailAccount::query()
+            ->availableTo(auth()->user())
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
+        if ($value === 'central') {
+            $centralId = $accounts->firstWhere('is_central', true)?->id;
+
+            if ($centralId !== null) {
+                $this->email_account_id = $centralId;
+            }
+
+            return;
+        }
+
+        $current = $accounts->firstWhere('id', $this->email_account_id);
+
+        if ($current === null || $current->is_central) {
+            $this->email_account_id = $accounts->firstWhere('is_central', false)?->id;
+        }
     }
 
     public function selectCurrentPage(): void
@@ -243,14 +259,6 @@ class Form extends Component
             return;
         }
 
-        if (! $this->email_template_id) {
-            $this->step = 1;
-
-            throw ValidationException::withMessages([
-                'email_template_id' => 'Choose an initial email template before sending this campaign.',
-            ]);
-        }
-
         [$campaign, $contacts] = $this->storeCampaign();
 
         try {
@@ -288,6 +296,7 @@ class Form extends Component
         $campaign = DB::transaction(function () use ($validated, $contacts) {
             $campaign = Campaign::query()->create([
                 ...$validated,
+                'created_by_id' => auth()->id(),
                 'status' => Campaign::STATUS_DRAFT,
             ]);
 
@@ -305,7 +314,7 @@ class Form extends Component
             return $campaign;
         });
 
-        app(AuditLogger::class)->log('campaign.created', $campaign, newValues: $campaign->only(array_keys($validated)));
+        app(AuditLogger::class)->log('campaign.created', $campaign, newValues: collect($validated)->except('body_html')->all());
         app(AuditLogger::class)->log('campaign.recipients_added', $campaign, newValues: [
             'added' => $contacts->count(),
             'contact_ids' => $contacts->pluck('id')->all(),
@@ -326,9 +335,9 @@ class Form extends Component
 
         $validated = $this->validateDetails();
         $campaign = $this->campaign;
-        $old = $campaign->only(array_keys($validated));
+        $old = collect($campaign->only(array_keys($validated)))->except('body_html')->all();
         $campaign->update($validated);
-        app(AuditLogger::class)->log('campaign.updated', $campaign, $old, $campaign->only(array_keys($old)));
+        app(AuditLogger::class)->log('campaign.updated', $campaign, $old, collect($campaign->only(array_keys($old)))->except('body_html')->all());
 
         $this->dispatch('notify', type: 'success', message: 'Campaign details saved.');
 
@@ -348,8 +357,9 @@ class Form extends Component
             'description' => ['nullable', 'string', 'max:2000'],
             'objective' => ['nullable', 'string', 'max:1000'],
             'subject' => ['required', 'string', 'max:255'],
+            'body_html' => ['required', 'string', 'max:200000'],
             'email_account_id' => ['required', 'integer', Rule::exists('email_accounts', 'id')->where('is_active', true)],
-            'email_template_id' => ['nullable', 'integer', Rule::exists('email_templates', 'id')],
+            'sender_channel' => ['required', Rule::in(['personal', 'central'])],
             'follow_up_rule_id' => ['nullable', 'integer', Rule::exists('follow_up_rules', 'id')],
             'owner_id' => ['required', 'integer', Rule::exists('users', 'id')],
             'start_date' => ['nullable', 'date'],
@@ -367,7 +377,28 @@ class Form extends Component
 
         if ($this->follow_up_enabled && ! $validated['follow_up_rule_id']) {
             throw ValidationException::withMessages([
-                'follow_up_rule_id' => 'Choose a follow-up rule or turn automated follow-ups off.',
+                'follow_up_rule_id' => 'Choose a repeat email rule or turn automated repeat emails off.',
+            ]);
+        }
+
+        if (! auth()->user()->can('campaigns.view.all')) {
+            $expectedOwner = $this->campaign?->owner_id ?? auth()->id();
+
+            if ((int) $validated['owner_id'] !== (int) $expectedOwner) {
+                throw ValidationException::withMessages([
+                    'owner_id' => 'Only an administrator can assign a campaign to another team member.',
+                ]);
+            }
+        }
+
+        $validated['subject'] = trim(preg_replace('/\s+/', ' ', $validated['subject']) ?? '');
+        $validated['body_html'] = EmailBody::prepare($validated['body_html']);
+
+        if ($validated['body_html'] === '') {
+            $this->step = 1;
+
+            throw ValidationException::withMessages([
+                'body_html' => 'Paste the email message before continuing.',
             ]);
         }
 
@@ -375,13 +406,23 @@ class Form extends Component
             ->availableTo(auth()->user())
             ->whereKey($validated['email_account_id'])
             ->where('is_active', true)
-            ->exists();
+            ->first();
 
         if (! $accountAvailable) {
             throw ValidationException::withMessages([
                 'email_account_id' => 'Choose an active sending account that is available to you.',
             ]);
         }
+
+        if ((bool) $accountAvailable->is_central !== ($validated['sender_channel'] === 'central')) {
+            throw ValidationException::withMessages([
+                'email_account_id' => $validated['sender_channel'] === 'central'
+                    ? 'The central channel is not available. Choose your own email instead, or ask an administrator to switch the central channel on.'
+                    : 'Choose one of your own mailboxes, or select the central channel explicitly.',
+            ]);
+        }
+
+        unset($validated['sender_channel']);
 
         return $validated;
     }
@@ -431,14 +472,12 @@ class Form extends Component
         return Contact::query()
             ->visibleTo(auth()->user())
             ->eligibleForOutreach()
-            ->with('organisation')
             ->when($this->recipientCategory !== '', fn ($query) => $query->where('category', $this->recipientCategory))
             ->when(trim($this->contactSearch) !== '', function ($query) use ($term) {
                 $query->where(function ($inner) use ($term) {
                     $inner->where('first_name', 'like', $term)
                         ->orWhere('last_name', 'like', $term)
-                        ->orWhere('email', 'like', $term)
-                        ->orWhereHas('organisation', fn ($org) => $org->where('name', 'like', $term));
+                        ->orWhere('email', 'like', $term);
                 });
             })
             ->orderBy('first_name')
@@ -459,26 +498,28 @@ class Form extends Component
             $reviewContacts = Contact::query()
                 ->visibleTo(auth()->user())
                 ->eligibleForOutreach()
-                ->with('organisation')
                 ->whereIn('id', $ids)
                 ->orderBy('first_name')
                 ->get();
         }
 
+        $accounts = EmailAccount::query()
+            ->availableTo(auth()->user())
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
         return view('livewire.campaigns.form', [
-            'accounts' => EmailAccount::query()
-                ->availableTo(auth()->user())
-                ->where('is_active', true)
-                ->orderByDesc('is_default')
-                ->orderBy('name')
-                ->get(),
-            'templates' => EmailTemplate::query()->where('is_active', true)->orderBy('type')->orderBy('name')->get(),
+            'accounts' => $accounts,
+            'personalAccounts' => $accounts->where('is_central', false)->values(),
+            'centralAccount' => $accounts->firstWhere('is_central', true),
+            'previewBody' => EmailBody::prepare($this->body_html),
             'rules' => FollowUpRule::query()->where('is_active', true)->with('steps')->orderByDesc('is_default')->orderBy('name')->get(),
             'owners' => auth()->user()->can('campaigns.view.all')
                 ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 : User::query()->whereKey(auth()->id())->get(['id', 'name']),
             'globalMax' => max(0, app(ApplicationSettingsService::class)->integer('followups.global_max', 3)),
-            'selectedTemplate' => $this->email_template_id ? EmailTemplate::query()->find($this->email_template_id) : null,
             'availableContacts' => $availableContacts,
             'reviewContacts' => $reviewContacts,
             'selectedCount' => count(array_filter($this->selectedContacts, fn ($id) => $id !== '' && $id !== null)),

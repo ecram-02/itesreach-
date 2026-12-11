@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Outreach"
         title="Campaigns"
-        description="Plan, launch and monitor structured email outreach. Every campaign keeps its own audience, sending window and follow-up sequence."
+        description="Plan, launch and monitor structured email outreach. Every campaign keeps its own audience, sending window and repeat email sequence."
     >
         <x-slot:actions>
             @can('campaigns.create')
@@ -79,6 +79,10 @@
                                 <td>
                                     <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
                                     <small class="cell-truncate" style="max-width: 260px;">{{ $campaign->subject }}</small>
+                                    <small class="cell-subtitle">
+                                        Created by {{ $campaign->creator?->name ?? $campaign->owner?->name ?? 'Unknown' }}
+                                        · {{ $campaign->created_at?->format('j M Y') }}
+                                    </small>
                                 </td>
                                 <td><x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" /></td>
                                 <td>
@@ -91,11 +95,13 @@
                                         <small>{{ number_format($campaign->pending_count) }} pending</small>
                                     @endif
                                 </td>
-                                <td style="min-width: 130px;">
+                                <td class="mobile-show">
+                                    <span class="mobile-label">Progress</span>
                                     <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
                                     <small>{{ number_format($campaign->sent_count) }} sent · {{ $campaign->progressPercentage() }}%</small>
                                 </td>
-                                <td class="numeric">
+                                <td class="numeric mobile-show">
+                                    <span class="mobile-label">Replies</span>
                                     <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
                                     <small>{{ $campaign->responseRate() }}% rate</small>
                                 </td>

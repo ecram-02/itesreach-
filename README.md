@@ -1,8 +1,8 @@
 # ITES Reach
 
 ITES Reach is a Laravel + Livewire outreach platform for managing contacts, running
-email campaigns through SOGo, tracking replies, scheduling follow-ups and producing
-daily and weekly performance reports.
+email campaigns through SOGo, tracking replies, scheduling repeat emails and producing
+live campaign performance plus daily and weekly reports.
 
 ## Stack
 
@@ -21,16 +21,15 @@ daily and weekly performance reports.
 
 | Area | Route | What it does |
 | --- | --- | --- |
-| Dashboard | `/dashboard` | Delivery, response and follow-up metrics for visible campaigns |
+| Dashboard | `/dashboard` | Delivery, response and repeat email metrics for visible campaigns |
 | Campaigns | `/campaigns` | Create, edit, launch, pause, resume, cancel and delete campaigns; manage recipients |
 | Contacts | `/contacts` | Contact records, CSV import/export, notes, conversations, suppression controls |
-| Organisations | `/organisations` | Company records used to group contacts |
 | Templates | `/templates` | Reusable HTML templates with variable substitution and sanitisation |
-| Follow-ups | `/follow-ups` | Multi-step rules, scheduled follow-up queue, cancellation |
+| Repeat emails | `/follow-ups` | Multi-step repeat email rules, scheduled queue, cancellation |
 | Responses | `/responses` | Incoming replies, manual campaign matching, dismiss/needs-review |
-| Reports | `/reports` | Daily and versioned weekly reports; PDF and Excel exports |
+| Reports | `/reports` | Live campaign performance; daily, weekly and per-campaign PDF/Excel exports |
 | Analytics | `/analytics` | Period comparisons, sending and response charts |
-| Sending accounts | `/email-accounts` | Shared SOGo server settings plus per-user sender identities, connection tests and mailbox sync |
+| Sending accounts | `/email-accounts` | Personal mailbox identities on a centrally configured SOGo server, optional shared central channel, connection tests and mailbox sync |
 | Suppressions | `/suppressions` | Global suppression list with contact status synchronisation |
 | Users | `/users` | User administration with self-protection rules |
 | Roles | `/roles` | Role and granular permission editor |
@@ -44,13 +43,13 @@ unsubscribe confirmation (`/unsubscribe/{token}`), login and password reset.
 ## Business rules enforced in code
 
 - A contact who unsubscribes, bounces or is suppressed is never sent another campaign email.
-- Replies cancel pending follow-ups only for the campaign they are matched to.
+- Replies cancel pending repeat emails only for the campaign they are matched to.
   Unmatched or ambiguous replies from campaign recipients are queued for manual
   review instead of guessing.
 - IMAP sync only records inbound mail that is a reply to a sent campaign message or
   comes from a contact already contacted from that mailbox. Other inbox mail is
   ignored, so newsletters and unrelated correspondence do not appear as responses.
-- Follow-up volume is limited by the campaign, the follow-up rule and the global
+- Repeat email volume is limited by the campaign, the repeat email rule and the global
   maximum; the lowest limit wins.
 - Automatic sends respect per-account daily/per-minute limits and the configured
   sending window in the business timezone.
@@ -58,7 +57,9 @@ unsubscribe confirmation (`/unsubscribe/{token}`), login and password reset.
 - Weekly reports cover Monday 00:00 to Friday 13:00 (business time) and are generated
   once per period. Administrators can create a new version explicitly.
 - Report figures only count successful sends and received replies; no delivery or
-  response numbers are fabricated.
+  response numbers are fabricated. The Reports page separates live campaign figures
+  from frozen daily/weekly snapshots, and every campaign has a downloadable recipient
+  response PDF.
 
 ## Local setup
 
@@ -83,13 +84,13 @@ Run the application:
 
 ```bash
 php artisan serve                # web
-php artisan queue:work --queue=emails,follow-ups,mail-sync,default   # required for sending, follow-ups and IMAP sync
+php artisan queue:work --queue=emails,follow-ups,mail-sync,default   # required for sending, repeat emails and IMAP sync
 php artisan schedule:work        # required for the automation schedule
 ```
 
 The worker must listen to all four queues. Campaign sends are dispatched to
-`emails`, follow-ups to `follow-ups` and mailbox syncs to `mail-sync`; omitting them
-leaves work stuck in Redis even though the worker appears to be running.
+`emails`, repeat emails to the `follow-ups` queue and mailbox syncs to `mail-sync`; omitting
+them leaves work stuck in Redis even though the worker appears to be running.
 
 For production use, run `queue:work` under a process supervisor and add the
 one-minute scheduler cron entry (`* * * * * php artisan schedule:run`). See
@@ -101,7 +102,7 @@ The seeder installs four roles:
 
 - **System Administrator** — full access including users, roles, settings, sending
   accounts and audit log. This role cannot be deleted or have permissions removed.
-- **Outreach Manager** — campaigns, templates, contacts, follow-ups, responses and reports.
+- **Outreach Manager** — campaigns, templates, contacts, repeat emails, responses and reports.
 - **Outreach Officer** — works with assigned contacts and can create and send their own
   campaigns; cannot see or administer other team members' work.
 - **Report Viewer** — read-only access to reports, analytics, contacts and campaigns.
@@ -112,21 +113,28 @@ Permissions are granular (`campaigns.*`, `contacts.*`, `reports.*`, `settings.*`
 
 ## Sending identities
 
-Mail server details are configured once by an administrator under
-**Settings → Mail server** (SMTP/IMAP host, ports, encryption and IMAP folder). The
-administrator can also enter a central authenticated SMTP/IMAP username and password.
-When those central credentials are present, team members with `email_accounts.use`
-only choose their **sender email** and **display name** under `/email-accounts`; the
-administrator-managed mailbox credentials are applied automatically and refreshed when
-the central password is rotated. If no central credentials are configured, each member
-enters their own mailbox password and the sender address becomes their SMTP/IMAP
-username.
+The mail server is configured once by an administrator under **Settings > Mail server**
+(SMTP/IMAP host, ports, encryption and IMAP folder). Each colleague then connects their
+own mailbox under `/email-accounts` using their own email address and password. The
+setup first opens webmail in a new tab and explains how to create an app password, then
+returns the colleague to the identity form. Email is sent from that address and replies
+are read from the same inbox, so campaign replies are matched correctly. Passwords are
+stored with Laravel's `encrypted` cast and are never echoed back to the browser.
 
-System administrators can still create fully configured shared accounts and mark one
-as the default. A campaign can only use an active account that is shared or owned by
-the current user. Passwords are stored with Laravel's `encrypted` cast and are never
-echoed back to the browser. Each account has SMTP and IMAP connection tests, status
+Administrators can also prepare a colleague’s identity in advance by choosing the
+colleague under **Assigned to** and entering their mailbox credentials once. A
+colleague can select their own identity in the campaign wizard. Administrators can
+offer one active, unassigned mailbox as the **central channel** using **Offer to team**;
+while it is enabled every colleague can choose it when sending a campaign, but only
+administrators can view, edit, test or sync its credentials. Switching the channel off
+immediately removes it from the wizard without deleting or disabling the account.
+If no central server address is configured, Reach falls back to the server used by the
+default sending account. Each identity has SMTP and IMAP connection tests, status
 timestamps and per-account limits.
+
+Campaigns keep an audit-friendly record of **who created them, when, who owns them, the
+audience and the sending mailbox**. These details appear on the campaign page, campaign
+list and campaign PDF report.
 
 Campaign creation is a three-step wizard: campaign details, recipient selection, then
 review. At the review step you can either **Create & send now**, which creates the
@@ -141,9 +149,9 @@ contacts list and the campaign recipient picker can both filter by category.
 > application tests with mocked transports, but it has **not** been verified against a
 > live SOGo server. Supply real hostnames and credentials under `/settings` and
 > `/email-accounts`, then run "Test SMTP" / "Test IMAP" before launching a campaign.
-> Do not treat a campaign as delivered until the message status is `sent`. Sending from
-> a per-user address depends on the SOGo server permitting that authenticated mailbox
-> to use the address as a From identity; confirm this with the mail administrator.
+> Do not treat a campaign as delivered until the message status is `sent`. A personal
+> identity authenticates as the same mailbox address it sends from, so no From-alias
+> permission is required from the mail server.
 
 ## Scheduled automation
 
@@ -151,11 +159,11 @@ contacts list and the campaign recipient picker can both filter by category.
 
 | Command | Cadence | Purpose |
 | --- | --- | --- |
-| `automation:dispatch-follow-ups` | every minute | Queues due follow-ups after checking rules, suppression and sending windows |
+| `automation:dispatch-follow-ups` | every minute | Queues due repeat emails after checking rules, suppression and sending windows |
 | `automation:sync-mailboxes` | every five minutes | Queues IMAP sync for active accounts |
 | `reports:run-scheduled` | every minute | Generates due daily/weekly reports once per period |
 
-Each command re-checks the switches under Settings → Automation/Reporting on every run,
+Each command re-checks the switches under Settings > Automation/Reporting on every run,
 so pausing automation takes effect without restarting the scheduler.
 
 ## Tests
@@ -165,7 +173,7 @@ php artisan test
 ```
 
 Feature coverage includes weekly period boundaries and versioning, duplicate report
-protection, verified-only report metrics, follow-up limits and cancellation, suppression
+protection, verified-only report metrics, repeat email limits and cancellation, suppression
 cancellation before SMTP, manual reply matching, sending windows/rate limits and RBAC.
 
 ## Documentation

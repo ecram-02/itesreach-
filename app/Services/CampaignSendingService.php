@@ -17,14 +17,14 @@ class CampaignSendingService
             throw new \RuntimeException('Only draft or ready campaigns can be launched.');
         }
 
-        $campaign->loadMissing(['emailAccount', 'template', 'followUpRule']);
+        $campaign->loadMissing(['emailAccount', 'followUpRule']);
 
         if (! $campaign->emailAccount?->is_active) {
             throw new \RuntimeException('The campaign sending account is missing or disabled.');
         }
 
-        if (! $campaign->template) {
-            throw new \RuntimeException('Choose an initial email template before launching.');
+        if (trim((string) $campaign->body_html) === '') {
+            throw new \RuntimeException('Write or paste the email message before launching.');
         }
 
         if (trim((string) $campaign->subject) === '') {
@@ -132,7 +132,7 @@ class CampaignSendingService
 
             app(ActivityLogger::class)->log(
                 'campaign.completed',
-                'Campaign completed all initial sends and scheduled follow-ups.',
+                'Campaign completed all initial sends and repeat emails.',
                 campaign: $campaign,
             );
         }

@@ -7,10 +7,12 @@ use App\Models\Contact;
 use App\Models\DailyReport;
 use App\Models\EmailMessage;
 use App\Models\ReportItem;
+use App\Models\ScheduledFollowUp;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ReportService
@@ -187,6 +189,75 @@ class ReportService
             'campaigns' => $campaignRows,
             'top_contacts' => $topContacts,
         ];
+    }
+
+    /**
+     * Current campaign figures straight from the live tables.
+     * Unlike a saved daily/weekly report, this is not tied to a closed period.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function liveCampaignPerformance(?User $viewer = null, int $limit = 12): array
+    {
+        $campaigns = Campaign::query()
+            ->when($viewer !== null, fn ($query) => $query->visibleTo($viewer))
+            ->with('creator:id,name')
+            ->withCount([
+                'campaignContacts as recipients_count',
+                'campaignContacts as responded_count' => fn ($query) => $query->whereNotNull('responded_at'),
+                'campaignContacts as awaiting_count' => fn ($query) => $query->whereNotNull('initial_sent_at')->whereNull('responded_at'),
+                'messages as sent_count' => fn ($query) => $query->outgoing()->successful(),
+                'messages as reply_count' => fn ($query) => $query->incoming(),
+            ])
+            ->orderByDesc('updated_at')
+            ->limit($limit)
+            ->get(['id', 'name', 'subject', 'status', 'created_by_id', 'created_at', 'launched_at', 'updated_at']);
+
+        $nextSends = ScheduledFollowUp::query()
+            ->where('status', ScheduledFollowUp::STATUS_PENDING)
+            ->whereIn('campaign_id', $campaigns->pluck('id'))
+            ->selectRaw('campaign_id, MIN(scheduled_for) as next_send_at')
+            ->groupBy('campaign_id')
+            ->pluck('next_send_at', 'campaign_id');
+
+        return $campaigns->map(function (Campaign $campaign) use ($nextSends): array {
+            $nextSend = $nextSends[$campaign->id] ?? null;
+            $sent = (int) $campaign->sent_count;
+            $responded = (int) $campaign->responded_count;
+
+            return [
+                'campaign_id' => $campaign->id,
+                'name' => $campaign->name,
+                'subject' => $campaign->subject,
+                'created_by' => $campaign->creator?->name,
+                'created_at' => $campaign->created_at,
+                'status' => $campaign->statusLabel(),
+                'status_tone' => $campaign->statusTone(),
+                'recipients' => (int) $campaign->recipients_count,
+                'sent' => $sent,
+                'replies' => (int) $campaign->reply_count,
+                'responded' => $responded,
+                'awaiting' => (int) $campaign->awaiting_count,
+                'response_rate' => $sent > 0 ? round(($responded / $sent) * 100, 1) : 0,
+                'next_send_at' => $nextSend ? CarbonImmutable::parse($nextSend) : null,
+                'launched_at' => $campaign->launched_at,
+                'updated_at' => $campaign->updated_at,
+            ];
+        })->all();
+    }
+
+    /**
+     * The next pending repeat emails, used by reports and campaign views.
+     */
+    public function nextScheduledSends(?User $viewer = null, int $limit = 5): Collection
+    {
+        return ScheduledFollowUp::query()
+            ->with(['campaign:id,name', 'contact:id,first_name,last_name,email', 'step.template:id,name'])
+            ->where('status', ScheduledFollowUp::STATUS_PENDING)
+            ->when($viewer !== null, fn ($query) => $query->whereHas('campaign', fn ($campaign) => $campaign->visibleTo($viewer)))
+            ->orderBy('scheduled_for')
+            ->limit($limit)
+            ->get();
     }
 
     private function storeItems(DailyReport|WeeklyReport $report, array $summary, CarbonInterface $start, CarbonInterface $end): void

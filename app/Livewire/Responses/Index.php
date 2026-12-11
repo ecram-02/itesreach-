@@ -148,7 +148,7 @@ class Index extends Component
         });
 
         $this->showReview = false;
-        $this->dispatch('notify', type: 'success', message: 'Reply matched. Remaining follow-ups for that campaign were cancelled.');
+        $this->dispatch('notify', type: 'success', message: 'Reply matched. Remaining repeat emails for that campaign were cancelled.');
     }
 
     public function dismiss(): void
@@ -204,6 +204,7 @@ class Index extends Component
             'counts' => [
                 'review' => EmailMessage::query()->incoming()->where('needs_review', true)->count(),
                 'matched' => EmailMessage::query()->incoming()->whereNotNull('campaign_id')->where('needs_review', false)->count(),
+                'auto_reply' => EmailMessage::query()->incoming()->where('is_auto_reply', true)->count(),
                 'all' => EmailMessage::query()->incoming()->count(),
             ],
         ]);

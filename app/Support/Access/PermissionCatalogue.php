@@ -24,10 +24,6 @@ class PermissionCatalogue
                 'contacts.import' => 'Import contacts',
                 'contacts.export' => 'Export contacts',
             ],
-            'Organisations' => [
-                'organisations.view' => 'View organisations',
-                'organisations.manage' => 'Manage organisations',
-            ],
             'Campaigns' => [
                 'campaigns.view.all' => 'View all campaigns',
                 'campaigns.view.assigned' => 'View assigned campaigns',
@@ -50,10 +46,10 @@ class PermissionCatalogue
                 'email_accounts.use' => 'Create and use own sender identity',
                 'email_accounts.test' => 'Test mail connections',
             ],
-            'Follow-ups' => [
-                'followups.view' => 'View follow-up automation',
-                'followups.manage' => 'Configure follow-up rules',
-                'followups.dispatch' => 'Dispatch due follow-ups',
+            'Repeat emails' => [
+                'followups.view' => 'View repeat email automation',
+                'followups.manage' => 'Configure repeat email rules',
+                'followups.dispatch' => 'Dispatch due repeat emails',
             ],
             'Responses' => [
                 'responses.view' => 'View responses',

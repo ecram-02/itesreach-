@@ -16,12 +16,12 @@
     </x-page-header>
 
     <div class="inline" style="margin-bottom: 14px; gap: 7px;">
-        <span class="badge badge-blue">{{ $start->format('j M Y') }} → {{ $end->format('j M Y') }}</span>
+        <span class="badge badge-blue">{{ $start->format('j M Y') }} – {{ $end->format('j M Y') }}</span>
         <span class="badge">{{ $timezone }}</span>
     </div>
 
     <div class="stat-grid">
-        <x-stat-card label="Emails sent" :value="number_format($stats['sent'])" icon="send" tone="blue" :caption="number_format($stats['follow_ups']).' follow-ups included'" />
+        <x-stat-card label="Emails sent" :value="number_format($stats['sent'])" icon="send" tone="blue" :caption="number_format($stats['follow_ups']).' repeat emails included'" />
         <x-stat-card label="Replies received" :value="number_format($stats['replies'])" icon="reply" tone="teal" :caption="$stats['response_rate'].'% response rate'" />
         <x-stat-card label="Contacts reached" :value="number_format($stats['reached'])" icon="users" tone="green" caption="unique contacts emailed in this period" />
         <x-stat-card label="Deliverability issues" :value="number_format($stats['bounced'] + $stats['failed'])" icon="alert-triangle" tone="red" :caption="number_format($stats['bounced']).' bounced · '.number_format($stats['failed']).' failed'" />
@@ -90,7 +90,7 @@
                             <th>Status</th>
                             <th class="numeric">Sent</th>
                             <th class="numeric">Replies</th>
-                            <th style="min-width: 150px;">Response rate</th>
+                            <th class="numeric">Response rate</th>
                             <th class="row-actions">Open</th>
                         </tr>
                     </thead>
@@ -102,15 +102,15 @@
                                     <small>{{ $campaign->subject }}</small>
                                 </td>
                                 <td><x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" /></td>
-                                <td class="numeric">{{ number_format($campaign->sent_count) }}</td>
-                                <td class="numeric">{{ number_format($campaign->reply_count) }}</td>
+                                <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($campaign->sent_count) }}</td>
+                                <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($campaign->reply_count) }}</td>
                                 <td>
                                     <div class="progress"><span style="width: {{ min(100, $campaign->response_rate) }}%"></span></div>
                                     <small>{{ $campaign->response_rate }}%</small>
                                 </td>
                                 <td class="row-actions">
                                     <a href="{{ route('campaigns.show', $campaign) }}" class="button button-ghost button-small button-icon" aria-label="Open {{ $campaign->name }}">
-                                        <x-icon name="arrow-right" :size="14" />
+                                        <x-icon name="chevron-right" :size="14" />
                                     </a>
                                 </td>
                             </tr>

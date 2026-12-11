@@ -7,31 +7,40 @@ use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailMessage;
 use App\Models\EmailTemplate;
-use Illuminate\Support\Str;
+use App\Support\EmailBody;
 
 class EmailRenderer
 {
     public function render(
         Contact $contact,
         Campaign $campaign,
-        EmailTemplate $template,
+        ?EmailTemplate $template,
         CampaignContact $campaignContact,
         string $kind = EmailMessage::KIND_INITIAL,
     ): array {
         $unsubscribeUrl = route('unsubscribe.show', ['token' => $campaignContact->unsubscribe_token]);
         $values = $this->variables($contact, $campaign, $unsubscribeUrl);
-        $subject = $this->replace((string) ($kind === EmailMessage::KIND_INITIAL ? $campaign->subject : $template->subject), $values, false);
+        $subjectSource = $kind === EmailMessage::KIND_INITIAL || ! $template
+            ? $campaign->subject
+            : $template->subject;
+        $subject = $this->replace((string) $subjectSource, $values, false);
 
-        $html = $this->replace((string) $template->body_html, $values, true);
-        if ($template->signature_html) {
+        $body = match (true) {
+            $kind === EmailMessage::KIND_INITIAL && filled($campaign->body_html) => (string) $campaign->body_html,
+            filled($template?->body_html) => (string) $template->body_html,
+            default => (string) ($campaign->body_html ?: $campaign->template?->body_html),
+        };
+
+        $html = $this->replace($body, $values, true);
+        if ($template?->signature_html) {
             $html .= $this->replace((string) $template->signature_html, $values, true);
         }
 
         $html .= $this->unsubscribeFooter($unsubscribeUrl);
 
-        $text = $template->body_text
+        $text = $kind !== EmailMessage::KIND_INITIAL && filled($template?->body_text)
             ? $this->replace((string) $template->body_text, $values, false)
-            : trim(strip_tags(str_replace(['</p>', '<br>', '<br />'], "\n", $html)));
+            : EmailBody::toText($html);
 
         return [
             'subject' => $subject,
@@ -47,7 +56,6 @@ class EmailRenderer
             'last_name' => $this->clean((string) $contact->last_name),
             'full_name' => $this->clean($contact->full_name),
             'email' => $this->clean($contact->email),
-            'organisation' => $this->clean($contact->organisation?->name ?? '') ?: 'your organisation',
             'position' => $this->clean((string) $contact->position),
             'category' => $this->clean((string) $contact->category),
             'country' => $this->clean((string) $contact->country),

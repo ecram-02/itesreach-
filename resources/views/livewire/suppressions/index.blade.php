@@ -18,7 +18,7 @@
         <x-icon name="shield" :size="15" />
         <div>
             <strong>Suppression is global.</strong>
-            An address on this list is excluded from every campaign and every follow-up. Removing an entry restores eligibility for future outreach, so only do it when there is a legitimate reason.
+            An address on this list is excluded from every campaign and every repeat email. Removing an entry restores eligibility for future outreach, so only do it when there is a legitimate reason.
         </div>
     </div>
 
@@ -85,7 +85,7 @@
                                             action="delete"
                                             :params="$suppression->id"
                                             title="Remove this suppression?"
-                                            message="This address will become eligible for future campaigns and follow-ups. Only proceed if you have a legitimate basis to contact them."
+                                            message="This address will become eligible for future campaigns and repeat emails. Only proceed if you have a legitimate basis to contact them."
                                             confirm-label="Remove suppression"
                                             icon="shield"
                                             class="button button-ghost button-small"
@@ -126,7 +126,7 @@
 
         <div class="form-note section-spaced">
             <x-icon name="info" :size="14" />
-            <span>If a matching contact exists, its status is updated and pending follow-ups are cancelled.</span>
+            <span>If a matching contact exists, its status is updated and pending repeat emails are cancelled.</span>
         </div>
 
         <x-slot:footer>

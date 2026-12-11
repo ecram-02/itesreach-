@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Insights"
         title="Reports"
-        description="Verified daily and weekly performance records. Weekly reporting covers Monday 00:00 to the Friday cutoff (13:00 by default) in the application timezone."
+        description="Live campaign activity is read from the system immediately. Saved daily and weekly reports are frozen snapshots for closed periods; weekly reporting covers Monday 00:00 to the Friday cutoff (13:00 by default) in the application timezone."
     >
         <x-slot:actions>
             @can('reports.generate')
@@ -26,6 +26,98 @@
             @endcan
         </x-slot:actions>
     </x-page-header>
+
+    <x-panel
+        title="Live campaign performance"
+        description="These figures come straight from campaigns, sent messages and received replies. They update as work happens and are not limited to a closed reporting period. Use the saved reports below for a fixed daily or weekly snapshot."
+        class="section-spaced"
+    >
+        <x-slot:actions>
+            <span class="counter">Live at {{ $liveAsOf->format('H:i') }} · {{ $timezone }}</span>
+        </x-slot:actions>
+
+        <div class="stat-grid stat-grid-compact" style="margin-bottom: 16px;">
+            <x-stat-card label="Sent today" :value="number_format($today['sent'] ?? 0)" icon="send" tone="teal" :caption="number_format($today['initial_sent'] ?? 0).' initial · '.number_format($today['follow_ups_sent'] ?? 0).' repeat emails'" />
+            <x-stat-card label="Replies today" :value="number_format($today['replies'] ?? 0)" icon="reply" tone="green" :caption="($today['response_rate'] ?? 0).'% response rate today'" />
+            <x-stat-card label="Needs review" :value="number_format($today['needs_review'] ?? 0)" icon="alert-triangle" tone="orange" caption="replies received today" />
+            <x-stat-card label="Next email" :value="$nextSends->isNotEmpty() ? $nextSends->first()->scheduled_for->timezone($timezone)->format('D H:i') : 'None'" icon="clock" tone="navy" :caption="$nextSends->isNotEmpty() ? 'to '.($nextSends->first()->contact?->full_name ?? 'a recipient') : 'no repeat emails scheduled'" />
+        </div>
+
+        @if ($nextSends->isNotEmpty())
+            <div class="form-note" style="margin-bottom: 14px; align-items: flex-start;">
+                <x-icon name="calendar" :size="14" />
+                <span>
+                    <strong>Next scheduled email:</strong>
+                    {{ $nextSends->first()->scheduled_for->timezone($timezone)->format('l, j M Y \a\t H:i') }}
+                    to {{ $nextSends->first()->contact?->full_name ?? 'a recipient' }}
+                    @if ($nextSends->first()->campaign)
+                        · {{ $nextSends->first()->campaign->name }}
+                    @endif
+                    @if ($nextSends->first()->step?->template)
+                        · {{ $nextSends->first()->step->template->name }}
+                    @else
+                        · Same as campaign
+                    @endif
+                </span>
+            </div>
+        @endif
+
+        @if (empty($liveCampaigns))
+            <x-empty-state compact icon="campaigns" title="No campaigns yet" description="Campaign activity will appear here as soon as a campaign is created." />
+        @else
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Campaign</th>
+                            <th>Status</th>
+                            <th class="numeric">Recipients</th>
+                            <th class="numeric">Sent</th>
+                            <th class="numeric">Replied</th>
+                            <th class="numeric">Awaiting</th>
+                            <th>Next email</th>
+                            <th class="row-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($liveCampaigns as $row)
+                            <tr wire:key="live-campaign-{{ $row['campaign_id'] }}">
+                                <td>
+                                    <a href="{{ route('campaigns.show', $row['campaign_id']) }}" class="cell-title record-link">{{ $row['name'] }}</a>
+                                    <small class="cell-subtitle">{{ $row['subject'] }}</small>
+                                    <small class="cell-subtitle">
+                                        Created by {{ $row['created_by'] ?? 'Unknown' }}
+                                        · {{ $row['created_at']?->timezone($timezone)->format('j M Y') }}
+                                    </small>
+                                </td>
+                                <td><x-status-pill :tone="$row['status_tone']" :label="$row['status']" /></td>
+                                <td class="numeric mobile-show"><span class="mobile-label">Recipients</span>{{ number_format($row['recipients']) }}</td>
+                                <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($row['sent']) }}</td>
+                                <td class="numeric mobile-show">
+                                    <span class="mobile-label">Replied</span>
+                                    {{ number_format($row['responded']) }}
+                                    <small>{{ $row['response_rate'] }}%</small>
+                                </td>
+                                <td class="numeric mobile-show"><span class="mobile-label">Awaiting</span>{{ number_format($row['awaiting']) }}</td>
+                                <td class="numeric mobile-show">
+                                    <span class="mobile-label">Next email</span>
+                                    {{ $row['next_send_at']?->timezone($timezone)->format('j M, H:i') ?? '—' }}
+                                </td>
+                                <td class="row-actions">
+                                    <div class="action-group" style="justify-content: flex-end;">
+                                        <a href="{{ route('campaigns.show', $row['campaign_id']) }}" class="button button-ghost button-small">Open</a>
+                                        <a href="{{ route('reports.campaign.pdf', $row['campaign_id']) }}" class="button button-ghost button-small button-icon" aria-label="Download PDF report for {{ $row['name'] }}">
+                                            <x-icon name="download" :size="13" />
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-panel>
 
     <div class="tabs" style="margin-bottom: 16px;">
         <button type="button" class="tab {{ $tab === 'weekly' ? 'is-active' : '' }}" wire:click="setTab('weekly')">
@@ -76,9 +168,9 @@
                                         <span class="cell-title">{{ $report->report_date->format('l, j M Y') }}</span>
                                         <small>{{ $report->timezone }}</small>
                                     </td>
-                                    <td class="numeric">{{ number_format($report->summary['sent'] ?? 0) }}</td>
-                                    <td class="numeric">{{ number_format($report->summary['replies'] ?? 0) }}</td>
-                                    <td class="numeric">{{ $report->summary['response_rate'] ?? 0 }}%</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
                                     <td class="numeric">{{ number_format($report->summary['bounces'] ?? 0) }}</td>
                                     <td class="numeric">
                                         {{ $report->generated_at?->format('j M Y, H:i') }}
@@ -111,7 +203,7 @@
         <x-panel flush>
             <div class="table-toolbar">
                 <div class="table-toolbar-left">
-                    <span class="counter">Weekly period: Monday 00:00 → Friday cutoff, {{ $timezone }}</span>
+                    <span class="counter">Weekly period: Monday 00:00 – Friday cutoff, {{ $timezone }}</span>
                 </div>
                 <div class="table-toolbar-right">
                     <span class="counter"><strong>{{ $weekly->total() }}</strong> report versions</span>
@@ -141,14 +233,14 @@
                                         <span class="cell-title">{{ $report->week_start->format('j M Y') }}</span>
                                         <small>{{ $report->generated_at?->format('j M Y, H:i') }}</small>
                                     </td>
-                                    <td class="numeric" style="white-space: normal; min-width: 160px;">
+                                    <td class="numeric" style="white-space: normal;">
                                         {{ $report->period_start_at->setTimezone($report->timezone)->format('D j M, H:i') }}
-                                        →
+                                        –
                                         {{ $report->period_end_at->setTimezone($report->timezone)->format('D j M, H:i') }}
                                     </td>
-                                    <td class="numeric">{{ number_format($report->summary['sent'] ?? 0) }}</td>
-                                    <td class="numeric">{{ number_format($report->summary['replies'] ?? 0) }}</td>
-                                    <td class="numeric">{{ $report->summary['response_rate'] ?? 0 }}%</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($report->summary['sent'] ?? 0) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($report->summary['replies'] ?? 0) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Response rate</span>{{ $report->summary['response_rate'] ?? 0 }}%</td>
                                     <td>
                                         <span class="badge {{ $report->is_current ? 'badge-blue' : '' }}">v{{ $report->version }}</span>
                                         @if ($report->is_current)
@@ -186,7 +278,7 @@
                 $summary = $viewer->summary;
                 $periodLabel = $viewerType === 'daily'
                     ? $viewer->report_date->format('l, j M Y')
-                    : $viewer->period_start_at->setTimezone($viewer->timezone)->format('D j M, H:i').' → '.$viewer->period_end_at->setTimezone($viewer->timezone)->format('D j M, H:i');
+                    : $viewer->period_start_at->setTimezone($viewer->timezone)->format('D j M, H:i').' – '.$viewer->period_end_at->setTimezone($viewer->timezone)->format('D j M, H:i');
             @endphp
 
             <div class="inline" style="justify-content: space-between; width: 100%; flex-wrap: wrap; margin-bottom: 12px;">
@@ -200,7 +292,7 @@
             </div>
 
             <div class="stat-grid stat-grid-compact" style="margin-bottom: 16px;">
-                <x-stat-card label="Emails sent" :value="number_format($summary['sent'] ?? 0)" icon="send" tone="teal" :caption="number_format($summary['initial_sent'] ?? 0).' initial · '.number_format($summary['follow_ups_sent'] ?? 0).' follow-ups'" />
+                <x-stat-card label="Emails sent" :value="number_format($summary['sent'] ?? 0)" icon="send" tone="teal" :caption="number_format($summary['initial_sent'] ?? 0).' initial · '.number_format($summary['follow_ups_sent'] ?? 0).' repeat emails'" />
                 <x-stat-card label="Replies" :value="number_format($summary['replies'] ?? 0)" icon="reply" tone="green" :caption="($summary['response_rate'] ?? 0).'% response rate'" />
                 <x-stat-card label="Bounces" :value="number_format($summary['bounces'] ?? 0)" icon="alert-triangle" tone="red" :caption="number_format($summary['failed'] ?? 0).' failed sends'" />
                 <x-stat-card label="Unsubscribes" :value="number_format($summary['unsubscribed'] ?? 0)" icon="shield" tone="navy" :caption="number_format($summary['new_contacts'] ?? 0).' new contacts'" />
@@ -211,16 +303,16 @@
                 <p class="muted-small">No campaign messages were recorded in this period.</p>
             @else
                 <div class="table-wrap" style="border:1px solid var(--line); border-radius:8px;">
-                    <table class="data-table" style="min-width: 520px;">
+                    <table class="data-table">
                         <thead><tr><th>Campaign</th><th>Status</th><th class="numeric">Sent</th><th class="numeric">Replies</th><th class="numeric">Rate</th></tr></thead>
                         <tbody>
                             @foreach ($summary['campaigns'] as $row)
                                 <tr>
                                     <td><span class="cell-title">{{ $row['name'] }}</span></td>
-                                    <td>{{ $row['status'] }}</td>
-                                    <td class="numeric">{{ number_format($row['sent']) }}</td>
-                                    <td class="numeric">{{ number_format($row['replies']) }}</td>
-                                    <td class="numeric">{{ $row['response_rate'] }}%</td>
+                                    <td class="mobile-show"><span class="mobile-label">Status</span>{{ $row['status'] }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Sent</span>{{ number_format($row['sent']) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Replies</span>{{ number_format($row['replies']) }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Response rate</span>{{ $row['response_rate'] }}%</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -231,14 +323,14 @@
             @if (! empty($summary['top_contacts']))
                 <h3 class="form-section-title" style="margin-top: 16px;">Most active contacts</h3>
                 <div class="table-wrap" style="border:1px solid var(--line); border-radius:8px;">
-                    <table class="data-table" style="min-width: 420px;">
+                    <table class="data-table">
                         <thead><tr><th>Contact</th><th>Email</th><th class="numeric">Emails received</th></tr></thead>
                         <tbody>
                             @foreach ($summary['top_contacts'] as $row)
                                 <tr>
                                     <td>{{ $row['name'] ?? 'Deleted contact' }}</td>
-                                    <td>{{ $row['email'] ?? '—' }}</td>
-                                    <td class="numeric">{{ number_format($row['sent']) }}</td>
+                                    <td class="mobile-show"><span class="mobile-label">Email</span>{{ $row['email'] ?? '—' }}</td>
+                                    <td class="numeric mobile-show"><span class="mobile-label">Emails received</span>{{ number_format($row['sent']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

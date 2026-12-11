@@ -34,7 +34,7 @@ Browser ── Livewire/Blade ── Services ── Eloquent ── MySQL
 | `EmailRenderer` | Variable substitution, unsubscribe footer, HTML sanitisation |
 | `SmtpMailer` | SOGo SMTP transport, headers, Message-ID, tracking injection |
 | `SendingGuard` | Sending windows, daily limits, per-minute limits, retry timestamps |
-| `FollowUpScheduler` | Creates/cancels scheduled follow-ups with limit and working-day rules |
+| `FollowUpScheduler` | Creates/cancels scheduled repeat emails with limit and working-day rules |
 | `ImapSyncService` | IMAP fetch, auto-reply filtering, thread matching, reply classification |
 | `TrackingService` | Open/click events, signed tracking URLs |
 | `ReportService` | Daily/weekly period calculation, summary, versioning, exports |
@@ -49,7 +49,7 @@ Browser ── Livewire/Blade ── Services ── Eloquent ── MySQL
 | --- | --- | --- |
 | `QueueCampaignEmails` | Launch/resume | Fans out one `SendEmailMessage` per recipient |
 | `SendEmailMessage` | Queue | Re-checks suppression, window, limits and duplicate state before SMTP; records failure/bounce |
-| `DispatchDueFollowUps` | Every minute | Dispatches due follow-ups, re-checks eligibility |
+| `DispatchDueFollowUps` | Every minute | Dispatches due repeat emails, re-checks eligibility |
 | `SyncEmailAccount` | Every five minutes | Runs `ImapSyncService` for an account |
 
 Jobs are queued on Redis. Sending is deliberately not batched inside a single long
@@ -70,7 +70,7 @@ automation in the UI takes effect on the next run.
 Core tables:
 
 - `users`, `roles`, `permissions` (Spatie), `application_settings`, `audit_logs`, `activity_logs`
-- `organisations`, `contacts`, `suppressions`
+- `contacts`, `suppressions`
 - `email_accounts` (server configuration, credential source and optional owning user),
   `email_templates`
 - `campaigns`, `campaign_contacts`, `campaign_assignments`
@@ -81,10 +81,10 @@ Core tables:
 Key relationships:
 
 ```
-Organisation 1─* Contact 1─* CampaignContact *─1 Campaign
+Contact 1─* CampaignContact *─1 Campaign
 User 1─* EmailAccount (nullable owner; shared accounts have no owner)
 Campaign *─1 EmailAccount
-Campaign *─1 EmailTemplate (initial)
+Campaign has an optional EmailTemplate (legacy) and a pasted body_html
 Campaign *─1 FollowUpRule 1─* FollowUpStep
 CampaignContact 1─* ScheduledFollowUp
 CampaignContact 1─* EmailMessage 1─* EmailEvent
@@ -102,14 +102,14 @@ Invariants enforced by services and tests:
 ## Campaign creation and sending flow
 
 1. A user creates a campaign through a three-step Livewire wizard:
-   details → recipients → review. The draft is only created once at least one eligible
+   details > recipients > review. The draft is only created once at least one eligible
    contact is selected.
-2. Campaign email is sent through the active `EmailAccount` selected in step one. The
-   account must be shared or owned by the acting user. Its SMTP username/password is
-   either the member's own mailbox or the administrator-managed central mailbox
-   (`credential_source = shared`).
+2. Campaign email is sent through the active `EmailAccount` selected in step one.
+   Non-administrators can select an identity they own or the administrator-enabled
+   central channel. Email is sent from the selected mailbox with that mailbox’s SMTP
+   credentials, and replies are read from the same mailbox over IMAP.
 3. A user launches a campaign (`CampaignSendingService::launch`).
-4. Validation: account active, template selected, subject present, recipients exist.
+4. Validation: account active, pasted email body present, subject present, recipients exist.
 5. Campaign moves to `sending`; `QueueCampaignEmails` is queued.
 6. The job creates an `EmailMessage` per eligible `CampaignContact` and queues
    `SendEmailMessage`.
@@ -118,9 +118,9 @@ Invariants enforced by services and tests:
    - campaign not paused/cancelled,
    - contact not suppressed/unsubscribed/bounced,
    - sending window and daily/per-minute limits.
-8. On success: status `sent`, `sent_at` recorded, counters refreshed, follow-ups
+8. On success: status `sent`, `sent_at` recorded, counters refreshed, repeat emails
    scheduled from the campaign's rule.
-9. On failure: `failed` or `bounced`, reason stored, follow-ups not scheduled for the
+9. On failure: `failed` or `bounced`, reason stored, repeat emails not scheduled for the
    failed initial message.
 
 ## Response flow
@@ -131,7 +131,7 @@ Invariants enforced by services and tests:
 4. The service matches `In-Reply-To`/`References` headers and sender address to an
    outgoing message and campaign.
 5. A confident match: conversation updated, campaign contact marked responded,
-   pending follow-ups cancelled for that campaign only.
+   pending repeat emails cancelled for that campaign only.
 6. An ambiguous or unmatched reply: `needs_review` set; staff resolve it under
    `/responses` with a manual campaign match or dismiss.
 
@@ -152,18 +152,23 @@ Invariants enforced by services and tests:
 - Policies in `app/Policies` guard model actions; Livewire components call `authorize`.
 - Visibility scopes (`Campaign::visibleTo`, `Contact::visibleTo`) restrict non-global
   users to owned/assigned records.
-- Email accounts are shared (`user_id` null) or owned by one user. Non-managers can
-  list shared and own identities, create their own identity and test it; they cannot
-  edit, delete or campaign from another member's identity.
-- Identities created against the central mailbox store `credential_source = shared`;
-  changing the central username or password refreshes those identity credentials
-  without exposing the secret to the team member.
+- Email accounts are owned by one user, unassigned, or flagged as the shared central
+  channel. Team members list and send from their own identity. They may also select an
+  active central channel in the campaign wizard, but cannot view, edit, test, sync or
+  delete it; those actions stay administrator-only. Administrators can pre-create an
+  identity for a colleague and assign it to them. Only one account should be central at
+  a time; clearing the flag removes it from the wizard without disabling the account.
+- Personal identities store their own SMTP/IMAP credentials with
+  `credential_source = own`. The central SMTP/IMAP host, port and encryption settings
+  are shared, but usernames and passwords are per mailbox. Legacy shared identities
+  remain supported for administrators.
 - Outreach Officers can create and launch their own campaigns but only view campaigns
   and contacts assigned to them.
 - `EnsureUserIsActive` logs out deactivated users on their next request.
 - System Administrator role is locked against permission removal and deletion.
-- Deletes are guarded: sending accounts with campaign/message history, organisations
-  with contacts, and the last administrator are protected.
+- Deletes are guarded: sending accounts with campaign/message history and the last
+  administrator are protected. Organisations were removed; contacts are the source of
+  truth and the legacy tables/columns are dropped by migration.
 
 ## Frontend conventions
 
@@ -175,3 +180,7 @@ Invariants enforced by services and tests:
 - Charts are initialised through `window.ITESReach` and re-render on Livewire navigation.
 - ApexCharts and Inter are bundled by Vite; `npm run build` is required after frontend
   changes.
+- Navigation uses chevrons and breadcrumbs; arrow icons are not used.
+- Administrators configure the SMTP/IMAP server once under Settings > Mail server.
+  Colleagues then connect their own mailbox and can send from that identity or from an
+  administrator-enabled central channel.

@@ -4,7 +4,9 @@ namespace App\Livewire\Reports;
 
 use App\Models\DailyReport;
 use App\Models\WeeklyReport;
+use App\Services\ApplicationSettingsService;
 use App\Services\ReportService;
+use Carbon\CarbonImmutable;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -147,11 +149,19 @@ class Index extends Component
                 : WeeklyReport::query()->with(['items.campaign', 'items.contact', 'generator'])->find($this->viewerId);
         }
 
+        $reports = app(ReportService::class);
+        $timezone = app(ApplicationSettingsService::class)->timezone();
+        $now = CarbonImmutable::now($timezone);
+
         return view('livewire.reports.index', [
             'daily' => $daily,
             'weekly' => $weekly,
             'viewer' => $viewer,
-            'timezone' => app(\App\Services\ApplicationSettingsService::class)->timezone(),
+            'timezone' => $timezone,
+            'liveCampaigns' => $reports->liveCampaignPerformance(auth()->user(), 8),
+            'today' => $reports->summary($now->startOfDay(), $now),
+            'nextSends' => $reports->nextScheduledSends(auth()->user(), 3),
+            'liveAsOf' => $now,
         ]);
     }
 }

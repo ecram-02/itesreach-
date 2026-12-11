@@ -63,7 +63,7 @@ php artisan migrate --force --seed
 ```
 
 The seeder creates roles, permissions, default settings, starter templates, the default
-follow-up rule and the administrator. Remove `ITES_ADMIN_PASSWORD` from `.env` after
+repeat email rule and the administrator. Remove `ITES_ADMIN_PASSWORD` from `.env` after
 the first deploy if you do not want it retained on disk; the existing account is not
 overwritten on reseed.
 
@@ -79,7 +79,7 @@ chmod -R ug+rwx storage bootstrap/cache
 
 ## 4. Queue worker
 
-Sending, follow-up dispatch and IMAP sync all require a worker. Without it, campaigns
+Sending, repeat email dispatch and IMAP sync all require a worker. Without it, campaigns
 remain "queued" and automation appears idle. Jobs are dispatched to explicit queues, so
 the worker must consume `emails`, `follow-ups`, `mail-sync` and `default`. A worker
 started with only `--queue=default` looks healthy but never sends campaign email.
@@ -170,29 +170,33 @@ sent over HTTPS.
 
 After logging in as the administrator:
 
-1. Open **Settings → Mail server** and enter the shared SOGo SMTP host/port/encryption,
-   IMAP host/port/encryption and IMAP folder. Save.
-2. Decide the operating model:
-   - **Central mailbox** (recommended when staff should not handle mail passwords):
-     enter the shared SMTP and IMAP usernames/passwords on the same Settings page. Each
-     team member then opens **Sending accounts → Add my sender identity** and sets only
-     their sender email and display name. The central credentials are copied encrypted
-     to the identity and refreshed when the administrator changes them.
-   - **Per-user mailboxes**: leave the central username/password fields blank. Members
-     enter their own mailbox password for the admin-managed host, and their sender email
-     becomes the SMTP/IMAP username.
-   - **One central account without per-user identities**: create it once under
-     **Sending accounts → New sending account**, test both connections and mark it as
-     the default. Shared accounts have no owner and are available to campaign creators.
-3. Run **Test SMTP** and **Test IMAP** on every identity that will send. Only enable
-   and use an identity after both tests pass.
-4. Send a campaign to an internal test address, confirm receipt and reply to it, then
+1. Open **Settings > Mail server** and enter the SOGo SMTP host/port/encryption,
+   IMAP host/port/encryption and IMAP folder. Confirm the **Webmail address** points to
+   the webmail colleagues use to create app passwords. Save. This is the only server
+   setup a colleague needs.
+2. Create the colleague’s login under **Users**. Then do one of the following:
+   - **Administrator prepares the identity**: open **Sending accounts > New mailbox
+     identity**, choose the colleague under **Assigned to**, enter their mailbox email,
+     their own SMTP/IMAP password and the display name, then save.
+   - **Colleague connects their own mailbox**: the colleague opens **Sending accounts >
+     Add my sender identity**, follows the webmail app-password guide, enters their own
+     email and mailbox/app password once, and saves. The central server address is
+     applied automatically.
+3. Optional shared channel: add `info@itesmw.com` as an unassigned sending account,
+   test SMTP and IMAP, then choose **Offer to team**. Every colleague can now select
+   **Central** in the campaign wizard. Only administrators can view, edit, test or sync
+   that mailbox; **Switch off team channel** hides it from colleagues immediately
+   without deleting or disabling it for administrator use.
+4. Run **Test SMTP** and **Test IMAP** on every identity. Only enable and use an
+   identity after both tests pass.
+5. Send a campaign to an internal test address, confirm receipt and reply to it, then
    run **Sync now** and verify the reply appears under **Responses**.
 
-> The current sender identity is the authenticated mailbox address (`email` is also the
-> SMTP/IMAP username). Sending from an alias or a different From address under a shared
-> login depends on SOGo's sender-authorisation rules and has not been verified. Confirm
-> with the mail administrator before relying on aliases.
+> Each colleague must authenticate with their own mailbox. Using one person's mailbox
+> password with another person's From address depends on SOGo sender-authorisation,
+> does not deliver replies to the correct inbox and is not supported. If a colleague
+> needs a shared address, create that shared identity deliberately and make its
+> ownership clear.
 
 > Live SOGo connectivity has not been verified in development. Do not launch a
 > production campaign until the SMTP and IMAP tests pass with real credentials.

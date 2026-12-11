@@ -4,13 +4,27 @@
     'eyebrow' => null,
     'back' => null,
     'backLabel' => 'Back',
+    'breadcrumbs' => [],
 ])
 
 <div {{ $attributes->merge(['class' => 'page-header']) }}>
     <div class="page-header-copy">
-        @if ($back)
+        @if (! empty($breadcrumbs))
+            <nav class="breadcrumbs" aria-label="Breadcrumb">
+                @foreach ($breadcrumbs as $crumb)
+                    @if (! $loop->first)
+                        <x-icon name="chevron-right" :size="10" />
+                    @endif
+                    @if (! empty($crumb['url']))
+                        <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
+                    @else
+                        <span aria-current="page">{{ $crumb['label'] }}</span>
+                    @endif
+                @endforeach
+            </nav>
+        @elseif ($back)
             <a href="{{ $back }}" class="back-link">
-                <x-icon name="arrow-left" :size="12" />
+                <x-icon name="chevron-left" :size="12" />
                 {{ $backLabel }}
             </a>
         @endif

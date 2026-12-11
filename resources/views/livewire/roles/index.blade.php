@@ -17,7 +17,7 @@
                         <p class="muted-small" style="margin: 4px 0 0;">{{ $role->description }}</p>
                     </div>
                 </div>
-                <div class="inline" style="gap: 14px; margin-top: 12px; width: 100%; justify-content: space-between;">
+                <div class="role-summary-footer">
                     <span class="muted-small"><strong style="color: var(--ink);">{{ $role->users }}</strong> {{ Str::plural('user', $role->users) }}</span>
                     <span class="muted-small"><strong style="color: var(--ink);">{{ $role->locked ? $totalPermissions : $role->permissions }}</strong> / {{ $totalPermissions }} permissions</span>
                     @unless ($role->locked)
@@ -41,7 +41,8 @@
                     @foreach ($groups as $group => $permissions)
                         <tr>
                             <td style="vertical-align: top; white-space: nowrap;"><span class="cell-title">{{ $group }}</span></td>
-                            <td>
+                            <td class="mobile-show">
+                                <span class="mobile-label">Permissions</span>
                                 <div class="permission-tags">
                                     @foreach ($permissions as $key => $label)
                                         <span class="badge" title="{{ $key }}">{{ $label }}</span>

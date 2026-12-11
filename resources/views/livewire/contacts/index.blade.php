@@ -31,18 +31,12 @@
             <div class="table-toolbar-left">
                 <label class="table-search">
                     <x-icon name="search" :size="14" />
-                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, email or organisation…" aria-label="Search contacts">
+                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, email or position…" aria-label="Search contacts">
                 </label>
                 <select class="filter-select" wire:model.live="status" aria-label="Filter by status">
                     <option value="">All statuses</option>
                     @foreach ($statuses as $value => $label)
                         <option value="{{ $value }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-                <select class="filter-select" wire:model.live="organisation" aria-label="Filter by organisation">
-                    <option value="">All organisations</option>
-                    @foreach ($organisations as $org)
-                        <option value="{{ $org->id }}">{{ $org->name }}</option>
                     @endforeach
                 </select>
                 <select class="filter-select" wire:model.live="category" aria-label="Filter by category">
@@ -90,9 +84,8 @@
                     <thead>
                         <tr>
                             <th>Contact</th>
-                            <th>Organisation</th>
-                            <th>Category</th>
                             <th>Status</th>
+                            <th>Category</th>
                             <th>Assigned to</th>
                             <th class="numeric">Campaigns</th>
                             <th>Last contacted</th>
@@ -111,9 +104,8 @@
                                         </span>
                                     </div>
                                 </td>
-                                <td>{{ $contact->organisation?->name ?? '—' }}</td>
-                                <td>{{ $contact->category ?? '—' }}</td>
                                 <td><x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" /></td>
+                                <td>{{ $contact->category ?? '—' }}</td>
                                 <td>{{ $contact->assignedOfficer?->name ?? 'Unassigned' }}</td>
                                 <td class="numeric">{{ number_format($contact->campaign_contacts_count) }}</td>
                                 <td class="numeric">{{ $contact->last_contacted_at?->diffForHumans(short: true) ?? 'Never' }}</td>
@@ -170,7 +162,7 @@
                     <x-icon name="info" :size="15" />
                     <div>
                         <strong>Required columns:</strong> <code>first_name</code>, <code>email</code>.
-                        Optional: <code>last_name</code>, <code>organisation</code>, <code>position</code>, <code>phone</code>, <code>country</code>, <code>notes</code>.
+                        Optional: <code>last_name</code>, <code>position</code>, <code>phone</code>, <code>country</code>, <code>notes</code>.
                         Any <code>category</code> column in the file is replaced by the category above.
                     </div>
                 </div>

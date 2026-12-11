@@ -29,7 +29,7 @@
                 <p class="eyebrow">ITES outreach platform</p>
                 <h1>Meaningful conversations, <em>at scale.</em></h1>
                 <p>
-                    Plan campaigns, reach the right organisations and follow every response.
+                    Plan campaigns, reach the right people and follow every response.
                     ITES Reach keeps outreach organised, measured and genuinely personal.
                 </p>
 
@@ -40,7 +40,7 @@
                     </div>
                     <div class="auth-feature">
                         <span class="auth-feature-icon"><x-icon name="reply" :size="13" /></span>
-                        Replies tracked automatically, follow-ups stopped when people respond
+                        Replies tracked automatically, repeat emails stopped when people respond
                     </div>
                     <div class="auth-feature">
                         <span class="auth-feature-icon"><x-icon name="shield" :size="13" /></span>

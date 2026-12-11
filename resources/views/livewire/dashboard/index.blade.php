@@ -20,7 +20,7 @@
             <p>
                 @if ($stats['active_campaigns'] > 0 || $stats['due_follow_ups'] > 0)
                     You have {{ $stats['active_campaigns'] }} active {{ Str::plural('campaign', $stats['active_campaigns']) }}
-                    and {{ $stats['due_follow_ups'] }} {{ Str::plural('follow-up', $stats['due_follow_ups']) }} due.
+                    and {{ $stats['due_follow_ups'] }} {{ Str::plural('repeat email', $stats['due_follow_ups']) }} due.
                     Here is how outreach is moving over the last 30 days.
                 @else
                     Your outreach workspace is ready. Create a campaign or add contacts to begin tracking meaningful conversations.
@@ -69,7 +69,7 @@
             :href="route('responses.index')"
         />
         <x-stat-card
-            label="Follow-ups due"
+            label="Repeat emails due"
             :value="number_format($stats['due_follow_ups'])"
             icon="clock"
             tone="orange"
@@ -141,24 +141,24 @@
                 </div>
             </x-panel>
 
-            <x-panel title="Follow-ups due" description="Awaiting the next automated step." flush>
+            <x-panel title="Upcoming repeat emails" description="The next messages in the automated schedule." flush>
                 <x-slot:actions>
                     <a href="{{ route('follow-ups.index') }}" class="button button-ghost button-small">View all</a>
                 </x-slot:actions>
 
                 @if ($metrics['dueFollowUps']->isEmpty())
-                    <x-empty-state compact icon="check-circle" title="Nothing overdue" description="Scheduled follow-ups will appear here when they are due." />
+                    <x-empty-state compact icon="check-circle" title="Nothing overdue" description="Scheduled repeat emails will appear here when they are due." />
                 @else
                     <div>
                         @foreach ($metrics['dueFollowUps'] as $followUp)
                             <div class="due-item" wire:key="due-follow-up-{{ $followUp->id }}">
                                 <div class="due-date">
-                                    <strong>{{ $followUp->scheduled_for->format('j') }}</strong>
-                                    <small>{{ $followUp->scheduled_for->format('M') }}</small>
+                                    <strong>{{ $followUp->scheduled_for->timezone($metrics['timezone'])->format('j') }}</strong>
+                                    <small>{{ $followUp->scheduled_for->timezone($metrics['timezone'])->format('M') }}</small>
                                 </div>
                                 <div class="due-copy">
                                     <strong>{{ $followUp->contact?->full_name ?? 'Contact removed' }}</strong>
-                                    <small>{{ $followUp->campaign?->name }} · Step {{ $followUp->sequence }}</small>
+                                    <small>{{ $followUp->campaign?->name }} · Step {{ $followUp->sequence }} · {{ $followUp->scheduled_for->timezone($metrics['timezone'])->format('D, H:i') }}</small>
                                 </div>
                             </div>
                         @endforeach
@@ -178,7 +178,7 @@
                 <x-empty-state
                     icon="campaigns"
                     title="No campaigns yet"
-                    description="Create your first campaign to start reaching organisations with a clear, measurable message."
+                    description="Create your first campaign to start reaching people with a clear, measurable message."
                 >
                     @can('campaigns.create')
                         <a href="{{ route('campaigns.create') }}" class="button button-primary button-small">
@@ -189,7 +189,7 @@
                 </x-empty-state>
             @else
                 <div class="table-wrap">
-                    <table class="data-table" style="min-width: 620px;">
+                    <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Campaign</th>
@@ -209,11 +209,13 @@
                                     <td>
                                         <x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" />
                                     </td>
-                                    <td style="min-width: 130px;">
+                                    <td class="mobile-show">
+                                        <span class="mobile-label">Progress</span>
                                         <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
                                         <small>{{ number_format($campaign->sent_count) }} of {{ number_format(max($campaign->total_recipients, $campaign->recipients_count)) }} sent</small>
                                     </td>
-                                    <td class="numeric">
+                                    <td class="numeric mobile-show">
+                                        <span class="mobile-label">Replies</span>
                                         <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
                                         <small>{{ $campaign->responseRate() }}%</small>
                                     </td>
@@ -232,7 +234,7 @@
             </x-slot:actions>
 
             @if ($metrics['recentActivity']->isEmpty())
-                <x-empty-state compact icon="activity" title="No activity recorded" description="Sends, replies and follow-ups will be listed here as they happen." />
+                <x-empty-state compact icon="activity" title="No activity recorded" description="Sends, replies and repeat emails will be listed here as they happen." />
             @else
                 <div class="activity-list">
                     @foreach ($metrics['recentActivity'] as $activity)

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Contact;
-use App\Models\Organisation;
 use App\Models\Suppression;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -51,7 +50,7 @@ class ContactImportService
 
             $data = array_fill_keys([
                 'first_name', 'last_name', 'email', 'position', 'phone',
-                'country', 'category', 'organisation', 'notes',
+                'country', 'category', 'notes',
             ], '');
 
             foreach ($headers as $index => $header) {
@@ -66,7 +65,6 @@ class ContactImportService
                 'phone' => ['nullable', 'string', 'max:40'],
                 'country' => ['nullable', 'string', 'max:80'],
                 'category' => ['nullable', 'string', 'max:80'],
-                'organisation' => ['nullable', 'string', 'max:180'],
                 'notes' => ['nullable', 'string', 'max:2000'],
             ]);
 
@@ -94,17 +92,6 @@ class ContactImportService
             }
 
             try {
-                $organisationId = null;
-
-                if (! empty($data['organisation'])) {
-                    $organisation = Organisation::query()
-                        ->whereRaw('LOWER(name) = ?', [mb_strtolower($data['organisation'])])
-                        ->first()
-                        ?? Organisation::query()->create(['name' => $data['organisation']]);
-
-                    $organisationId = $organisation->id;
-                }
-
                 $attributes = [
                     'first_name' => $data['first_name'],
                     'last_name' => $data['last_name'] ?: null,
@@ -113,7 +100,6 @@ class ContactImportService
                     'phone' => $data['phone'] ?: null,
                     'country' => $data['country'] ?: null,
                     'category' => $category ?? ($data['category'] ?: null),
-                    'organisation_id' => $organisationId,
                     'notes' => $data['notes'] ?: null,
                     'source' => 'import',
                 ];

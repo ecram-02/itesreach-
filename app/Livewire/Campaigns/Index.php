@@ -53,7 +53,7 @@ class Index extends Component
 
         $campaigns = Campaign::query()
             ->visibleTo($user)
-            ->with(['owner', 'emailAccount', 'template'])
+            ->with(['owner', 'creator', 'emailAccount', 'template'])
             ->withCount([
                 'campaignContacts as recipients_count',
                 'campaignContacts as responded_count' => fn ($query) => $query->whereNotNull('responded_at'),

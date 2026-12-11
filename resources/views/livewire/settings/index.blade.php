@@ -24,7 +24,7 @@
         <x-icon name="shield" :size="15" />
         <div>
             <strong>Automation safety.</strong>
-            Turning automation off stops automatic follow-up dispatch and mailbox synchronisation. Manual sends and report generation remain available.
+            Turning automation off stops automatic repeat email dispatch and mailbox synchronisation. Manual sends and report generation remain available.
         </div>
     </div>
 
@@ -33,10 +33,10 @@
             @foreach ($grouped as $group => $settings)
                 <x-panel :title="$group" :description="match($group) {
                     'Application' => 'Identity, locale and default contact preferences.',
-                    'Automation' => 'Master switches for mailbox sync and follow-up dispatch.',
+                    'Automation' => 'Master switches for mailbox sync and repeat email dispatch.',
                     'Sending' => 'Global rate limits and permitted sending hours.',
-                    'Mail server' => 'Shared SOGo server details used when team members create their own sender identity.',
-                    'Follow-ups' => 'Caps that apply across every campaign.',
+                    'Mail server' => 'The server is configured once here. Each colleague then connects their own mailbox identity, or sends through the central channel you enable under Sending accounts. The webmail address is where they create an app password.',
+                    'Repeat emails' => 'Caps that apply across every campaign.',
                     'Reporting' => 'When daily and weekly reports are generated.',
                     'Compliance' => 'Wording used in outreach footers.',
                     default => null,

@@ -14,7 +14,6 @@ use App\Livewire\Contacts;
 use App\Livewire\Dashboard\Index as Dashboard;
 use App\Livewire\EmailAccounts;
 use App\Livewire\FollowUps;
-use App\Livewire\Organisations;
 use App\Livewire\Profile\Edit as Profile;
 use App\Livewire\Reports;
 use App\Livewire\Responses;
@@ -67,7 +66,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/{contact}/edit', Contacts\Form::class)->name('edit');
     });
 
-    Route::get('/organisations', Organisations\Index::class)->name('organisations.index');
     Route::get('/templates', Templates\Index::class)->name('templates.index');
     Route::get('/follow-ups', FollowUps\Index::class)->name('follow-ups.index');
     Route::get('/responses', Responses\Index::class)->name('responses.index');
@@ -78,6 +76,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/reports/daily/{dailyReport}/excel', [ReportExportController::class, 'dailyExcel'])->name('reports.daily.excel');
     Route::get('/reports/weekly/{weeklyReport}/pdf', [ReportExportController::class, 'weeklyPdf'])->name('reports.weekly.pdf');
     Route::get('/reports/weekly/{weeklyReport}/excel', [ReportExportController::class, 'weeklyExcel'])->name('reports.weekly.excel');
+    Route::get('/reports/campaigns/{campaign}/pdf', [ReportExportController::class, 'campaignPdf'])->name('reports.campaign.pdf');
 
     Route::get('/analytics', Analytics\Index::class)->name('analytics.index');
 

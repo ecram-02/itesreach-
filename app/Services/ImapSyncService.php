@@ -130,6 +130,14 @@ class ImapSyncService
         $fromEmail = strtolower((string) ($from?->mail ?? ''));
         $fromName = trim((string) ($from?->personal ?? ''));
         $subject = trim((string) ($raw->getSubject()->first() ?? '(no subject)'));
+
+        if ($subject !== '' && str_contains($subject, '=?')) {
+            $decoded = @iconv_mime_decode($subject, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8');
+
+            if (is_string($decoded) && $decoded !== '') {
+                $subject = trim($decoded);
+            }
+        }
         $receivedAt = $raw->getDate()->first();
         $receivedAt = $receivedAt ? CarbonImmutable::parse($receivedAt) : CarbonImmutable::now();
         $html = (string) $raw->getHTMLBody();

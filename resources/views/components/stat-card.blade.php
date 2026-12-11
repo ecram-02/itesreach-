@@ -23,7 +23,7 @@
             <span class="stat-caption">
                 @if ($trend)
                     <span class="stat-trend {{ $trend['direction'] ?? 'positive' }}">
-                        <x-icon :name="($trend['direction'] ?? 'positive') === 'positive' ? 'arrow-up-right' : 'arrow-right'" :size="10" />
+                        <x-icon :name="($trend['direction'] ?? 'positive') === 'positive' ? 'chevron-up' : 'chevron-down'" :size="10" />
                         {{ $trend['label'] ?? '' }}
                     </span>
                 @endif

@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Auth\ForgotPassword;
 use App\Models\User;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AccessControlTest extends TestCase
@@ -52,6 +55,30 @@ class AccessControlTest extends TestCase
         foreach (['/users', '/roles', '/settings', '/audit-log', '/email-accounts'] as $path) {
             $this->actingAs($admin)->get($path)->assertOk();
         }
+    }
+
+    public function test_web_responses_carry_hardening_headers(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    }
+
+    public function test_password_reset_requests_are_rate_limited(): void
+    {
+        $email = 'rate-limit-'.Str::lower(Str::random(10)).'@example.test';
+
+        $component = Livewire::test(ForgotPassword::class)->set('email', $email);
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $component->call('sendResetLink')->assertHasNoErrors();
+        }
+
+        $component->call('sendResetLink')->assertHasErrors('email');
     }
 
     public function test_inactive_user_is_signed_out_and_redirected(): void

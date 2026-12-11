@@ -6,9 +6,11 @@
     <x-page-header
         eyebrow="Outreach · Contact"
         :title="$contact->full_name"
-        :description="$contact->position ? $contact->position.($contact->organisation ? ' · '.$contact->organisation->name : '') : ($contact->organisation?->name ?? $contact->email)"
-        :back="route('contacts.index')"
-        back-label="Back to contacts"
+        :description="$contact->position ? $contact->position.' · '.$contact->email : $contact->email"
+        :breadcrumbs="[
+            ['label' => 'Contacts', 'url' => route('contacts.index')],
+            ['label' => $contact->full_name],
+        ]"
     >
         <x-slot:actions>
             @can('update', $contact)
@@ -58,9 +60,6 @@
             <span class="avatar" style="width:36px;height:36px;flex-basis:36px;">{{ $contact->initials() }}</span>
             <x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" />
             <span class="badge">{{ $contact->email }}</span>
-            @if ($contact->organisation)
-                <span class="badge">{{ $contact->organisation->name }}</span>
-            @endif
             @if ($isSuppressed)
                 <span class="badge badge-red">Suppressed</span>
             @endif
@@ -72,7 +71,7 @@
             <x-icon name="shield" :size="15" />
             <div>
                 <strong>This contact is suppressed.</strong>
-                They will not receive campaign emails or automated follow-ups. Reason: {{ $suppression?->reasonLabel() ?? 'unsubscribed' }}
+                They will not receive campaign emails or automated repeat emails. Reason: {{ $suppression?->reasonLabel() ?? 'unsubscribed' }}
                 @if ($suppression?->created_at) · since {{ $suppression->created_at->format('j M Y') }}@endif.
             </div>
         </div>
@@ -97,7 +96,7 @@
                                 <div class="message-head">
                                     <span class="message-direction">
                                         <x-icon :name="$message->isIncoming() ? 'reply' : 'send'" :size="13" />
-                                        {{ $message->isIncoming() ? 'Reply received' : ($message->kind === 'follow_up' ? 'Follow-up sent' : 'Email sent') }}
+                                        {{ $message->isIncoming() ? 'Reply received' : ($message->kind === 'follow_up' ? 'Repeat email sent' : 'Email sent') }}
                                         <x-status-pill :tone="$message->statusTone()" :label="str($message->status)->title()" />
                                     </span>
                                     <span class="message-meta">
@@ -106,7 +105,7 @@
                                     </span>
                                 </div>
                                 <div class="message-body">
-                                    <strong style="display:block; margin-bottom:6px;">{{ $message->subject }}</strong>
+                                    <strong style="display:block; margin-bottom:6px;">{{ $message->displaySubject() }}</strong>
                                     {!! \Illuminate\Support\Str::limit(strip_tags((string) ($message->body_html ?: $message->body_text)), 420) !!}
                                     @if ($message->needs_review)
                                         <p style="margin:8px 0 0;"><x-status-pill tone="warning" label="Needs review" /></p>
@@ -156,7 +155,6 @@
                 <dl class="detail-list">
                     <div class="detail-row"><dt>Email</dt><dd><a href="mailto:{{ $contact->email }}">{{ $contact->email }}</a></dd></div>
                     <div class="detail-row"><dt>Phone</dt><dd>{{ $contact->phone ?? '—' }}</dd></div>
-                    <div class="detail-row"><dt>Organisation</dt><dd>{{ $contact->organisation?->name ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Position</dt><dd>{{ $contact->position ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Country</dt><dd>{{ $contact->country ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Category</dt><dd>{{ $contact->category ?? '—' }}</dd></div>

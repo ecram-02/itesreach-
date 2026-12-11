@@ -1,8 +1,8 @@
 <div>
     <x-page-header
         eyebrow="Outreach"
-        title="Follow-up automation"
-        description="Sequences that keep conversations moving without becoming intrusive. Follow-ups stop automatically when a contact replies to the campaign."
+        title="Repeat emails"
+        description="Sequences that send a similar email until someone replies. Repeat emails stop automatically when a contact responds to the campaign."
     >
         <x-slot:actions>
             @can('followups.dispatch')
@@ -32,7 +32,7 @@
             <span class="tab-count">{{ $rules->count() }}</span>
         </button>
         <button type="button" class="tab {{ $tab === 'scheduled' ? 'is-active' : '' }}" wire:click="setTab('scheduled')">
-            Scheduled follow-ups
+            Scheduled repeat emails
             <span class="tab-count">{{ $dueCount }}</span>
         </button>
     </div>
@@ -42,7 +42,7 @@
             <div class="table-toolbar-left">
                 <label class="table-search">
                     <x-icon name="search" :size="14" />
-                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search rules…" aria-label="Search follow-up rules">
+                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search rules…" aria-label="Search repeat email rules">
                 </label>
             </div>
             <div class="table-toolbar-right">
@@ -52,7 +52,7 @@
 
         @if ($rules->isEmpty())
             <x-panel>
-                <x-empty-state icon="repeat" title="No follow-up rules yet" description="A rule defines the delay and template for each follow-up step. Create one, then select it on a campaign.">
+                <x-empty-state icon="repeat" title="No repeat email rules yet" description="A rule defines the delay and message for each repeat email. Create one, then select it on a campaign.">
                     @can('followups.manage')
                         <button type="button" class="button button-primary button-small" wire:click="openCreate">Create a rule</button>
                     @endcan
@@ -88,7 +88,7 @@
                                             <x-confirm-button
                                                 action="delete"
                                                 :params="$rule->id"
-                                                title="Delete this follow-up rule?"
+                                                title="Delete this repeat email rule?"
                                                 message="Rules used by campaigns or set as default cannot be deleted. You can edit or deactivate them instead."
                                                 confirm-label="Delete rule"
                                                 icon="trash"
@@ -122,7 +122,7 @@
                         </div>
 
                         <div class="table-wrap" style="border-top: 1px solid var(--line);">
-                            <table class="data-table" style="min-width: 100%; font-size: 10px;">
+                            <table class="data-table" style="font-size: 10px;">
                                 <thead>
                                     <tr><th>Step</th><th>Template</th><th>Delay</th></tr>
                                 </thead>
@@ -130,11 +130,17 @@
                                     @forelse ($rule->steps as $step)
                                         <tr>
                                             <td><span class="badge">{{ $step->sequence }}</span></td>
-                                            <td class="cell-truncate" style="max-width: 230px;">{{ $step->template?->name ?? 'No template selected' }}</td>
-                                            <td class="numeric">{{ $step->delay_days }} {{ Str::plural('day', $step->delay_days) }} after previous step</td>
+                                            <td class="cell-truncate mobile-show" style="max-width: 230px;">
+                                                <span class="mobile-label">Template</span>
+                                                {{ $step->template?->name ?? 'Same as campaign' }}
+                                            </td>
+                                            <td class="numeric mobile-show">
+                                                <span class="mobile-label">Delay</span>
+                                                {{ $step->delay_days }} {{ Str::plural('day', $step->delay_days) }} after previous step
+                                            </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="3" class="muted-small">No steps configured. This rule cannot schedule follow-ups.</td></tr>
+                                        <tr><td colspan="3" class="muted-small">No steps configured. This rule cannot schedule repeat emails.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -149,9 +155,9 @@
                 <div class="table-toolbar-left">
                     <label class="table-search">
                         <x-icon name="search" :size="14" />
-                        <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search contact or campaign…" aria-label="Search scheduled follow-ups">
+                        <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search contact or campaign…" aria-label="Search scheduled repeat emails">
                     </label>
-                    <select class="filter-select" wire:model.live="status" aria-label="Filter scheduled follow-ups by status">
+                    <select class="filter-select" wire:model.live="status" aria-label="Filter scheduled repeat emails by status">
                         <option value="">All statuses</option>
                         @foreach ($statuses as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
@@ -159,22 +165,22 @@
                     </select>
                 </div>
                 <div class="table-toolbar-right">
-                    <span class="counter"><strong>{{ $scheduled->total() }}</strong> scheduled follow-ups</span>
+                    <span class="counter"><strong>{{ $scheduled->total() }}</strong> scheduled repeat emails</span>
                 </div>
             </div>
 
             @if ($scheduled->isEmpty())
-                <x-empty-state icon="clock" title="No scheduled follow-ups" description="Once an initial campaign email is sent successfully, its follow-up steps appear here." />
+                <x-empty-state icon="clock" title="No scheduled repeat emails" description="Once an initial campaign email is sent successfully, its repeat email steps appear here." />
             @else
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Contact</th>
-                                <th>Campaign</th>
-                                <th>Step</th>
                                 <th>Scheduled for</th>
                                 <th>Status</th>
+                                <th>Campaign</th>
+                                <th>Step</th>
                                 <th class="row-actions">Actions</th>
                             </tr>
                         </thead>
@@ -185,16 +191,12 @@
                                         <span class="cell-title">{{ $followUp->contact?->full_name ?? 'Deleted contact' }}</span>
                                         <small>{{ $followUp->contact?->email }}</small>
                                     </td>
-                                    <td class="cell-truncate" style="max-width: 200px;">{{ $followUp->campaign?->name ?? 'Deleted campaign' }}</td>
-                                    <td>
-                                        <span class="badge">{{ $followUp->sequence }}</span>
-                                        <small>{{ $followUp->step?->template?->name ?? 'No template' }}</small>
-                                    </td>
-                                    <td class="numeric">
+                                    <td class="numeric mobile-show">
+                                        <span class="mobile-label">Scheduled</span>
                                         {{ $followUp->scheduled_for?->format('j M Y, H:i') }}
                                         <small>{{ $followUp->timezone }}</small>
                                     </td>
-                                    <td>
+                                    <td class="mobile-show">
                                         <x-status-pill
                                             :tone="match($followUp->status) {
                                                 'sent' => 'success',
@@ -209,15 +211,20 @@
                                             <small>{{ str($followUp->reason)->replace('_', ' ') }}</small>
                                         @endif
                                     </td>
+                                    <td class="mobile-show cell-truncate" style="max-width: 200px;">{{ $followUp->campaign?->name ?? 'Deleted campaign' }}</td>
+                                    <td>
+                                        <span class="badge">{{ $followUp->sequence }}</span>
+                                        <small>{{ $followUp->step?->template?->name ?? 'Same as campaign' }}</small>
+                                    </td>
                                     <td class="row-actions">
                                         @can('followups.manage')
                                             @if (in_array($followUp->status, ['pending', 'queued'], true))
                                                 <x-confirm-button
                                                     action="cancelScheduled"
                                                     :params="$followUp->id"
-                                                    title="Cancel this scheduled follow-up?"
+                                                    title="Cancel this scheduled repeat email?"
                                                     message="This step will not be sent. Other scheduled steps for the contact are not affected."
-                                                    confirm-label="Cancel follow-up"
+                                                    confirm-label="Cancel repeat email"
                                                     icon="x"
                                                     class="button button-ghost button-small"
                                                 >
@@ -245,15 +252,15 @@
     <x-modal
         :show="$showForm"
         close="closeForm"
-        :title="$editing ? 'Edit follow-up rule' : 'New follow-up rule'"
+        :title="$editing ? 'Edit repeat email rule' : 'New repeat email rule'"
         description="Steps run in order. Each delay is counted from the previous successful send."
         size="wide"
     >
         <div class="form-grid">
             <x-field label="Rule name" name="name" required>
-                <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name" placeholder="e.g. Standard three-step follow-up">
+                <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name" placeholder="e.g. Standard three-step repeat">
             </x-field>
-            <x-field label="Maximum follow-ups" name="max_follow_ups" required hint="Capped by the global maximum of {{ $globalMax }}.">
+            <x-field label="Maximum repeat emails" name="max_follow_ups" required hint="Capped by the global maximum of {{ $globalMax }}.">
                 <input type="number" min="1" max="{{ $globalMax }}" class="form-control @error('max_follow_ups') is-invalid @enderror" wire:model="max_follow_ups">
             </x-field>
             <x-field label="Description" name="description" class="field-full" optional>
@@ -288,7 +295,7 @@
 
         <div class="form-section">
             <div class="section-title">
-                <h3>Follow-up steps</h3>
+                <h3>Repeat email steps</h3>
                 <button type="button" class="button button-secondary button-small" wire:click="addStep" @disabled(count($steps) >= 10)>
                     <x-icon name="plus" :size="12" />
                     Add step
@@ -301,7 +308,7 @@
 
             <div class="stack" style="gap: 9px;">
                 @foreach ($steps as $index => $step)
-                    <div wire:key="step-row-{{ $index }}" style="display:grid; grid-template-columns: 54px minmax(0, .7fr) minmax(0, 1.3fr) 32px; gap: 8px; align-items: end; border:1px solid var(--line); border-radius:8px; padding:10px;">
+                    <div wire:key="step-row-{{ $index }}" class="repeat-step-row">
                         <div class="field">
                             <span class="field-label">Step</span>
                             <div class="form-control" style="display:flex;align-items:center;justify-content:center;font-weight:650;">{{ $index + 1 }}</div>
@@ -309,9 +316,9 @@
                         <x-field :label="'Delay (days)'" :name="'steps.'.$index.'.delay_days'" required>
                             <input type="number" min="1" max="60" class="form-control" wire:model="steps.{{ $index }}.delay_days">
                         </x-field>
-                        <x-field label="Template" :name="'steps.'.$index.'.email_template_id'" required>
+                        <x-field label="Email content" :name="'steps.'.$index.'.email_template_id'" optional hint="Choose a template or reuse the campaign message.">
                             <select class="form-select" wire:model="steps.{{ $index }}.email_template_id">
-                                <option value="">Choose a template</option>
+                                <option value="">Same as campaign</option>
                                 @foreach ($templates as $template)
                                     <option value="{{ $template->id }}">{{ $template->name }} · {{ $template->typeLabel() }}</option>
                                 @endforeach

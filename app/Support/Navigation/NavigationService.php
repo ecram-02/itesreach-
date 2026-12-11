@@ -17,10 +17,9 @@ class NavigationService
                 'items' => [
                     ['label' => 'Campaigns', 'route' => 'campaigns.index', 'icon' => 'campaigns', 'permissions' => ['campaigns.view.all', 'campaigns.view.assigned'], 'active' => ['campaigns.*']],
                     ['label' => 'Contacts', 'route' => 'contacts.index', 'icon' => 'users', 'permissions' => ['contacts.view.all', 'contacts.view.assigned'], 'active' => ['contacts.*']],
-                    ['label' => 'Organisations', 'route' => 'organisations.index', 'icon' => 'building', 'permissions' => ['organisations.view'], 'active' => ['organisations.*']],
                     ['label' => 'Email templates', 'route' => 'templates.index', 'icon' => 'template', 'permissions' => ['templates.view'], 'active' => ['templates.*']],
                     ['label' => 'Sending accounts', 'route' => 'email-accounts.index', 'icon' => 'server', 'permissions' => ['email_accounts.view', 'email_accounts.use'], 'active' => ['email-accounts.*']],
-                    ['label' => 'Follow-up automation', 'route' => 'follow-ups.index', 'icon' => 'repeat', 'permissions' => ['followups.view'], 'active' => ['follow-ups.*']],
+                    ['label' => 'Repeat emails', 'route' => 'follow-ups.index', 'icon' => 'repeat', 'permissions' => ['followups.view'], 'active' => ['follow-ups.*']],
                 ],
             ],
             [
@@ -64,9 +63,8 @@ class NavigationService
         return match (true) {
             request()->routeIs('campaigns.*') => 'Campaigns',
             request()->routeIs('contacts.*') => 'Contacts',
-            request()->routeIs('organisations.*') => 'Organisations',
             request()->routeIs('templates.*') => 'Email templates',
-            request()->routeIs('follow-ups.*') => 'Follow-up automation',
+            request()->routeIs('follow-ups.*') => 'Repeat emails',
             request()->routeIs('responses.*') => 'Responses',
             request()->routeIs('suppressions.*') => 'Suppression list',
             request()->routeIs('reports.*') => 'Reports',

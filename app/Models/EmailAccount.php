@@ -15,6 +15,7 @@ class EmailAccount extends Model
     protected $fillable = [
         'user_id',
         'credential_source',
+        'is_central',
         'name',
         'email',
         'from_name',
@@ -62,6 +63,7 @@ class EmailAccount extends Model
             'max_concurrency' => 'integer',
             'is_active' => 'boolean',
             'is_default' => 'boolean',
+            'is_central' => 'boolean',
             'last_smtp_tested_at' => 'datetime',
             'last_imap_synced_at' => 'datetime',
         ];
@@ -92,16 +94,47 @@ class EmailAccount extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Accounts that may be selected as a campaign sender.
+     *
+     * Team members can send from their own mailbox or from the administrator
+     * enabled central channel. Credential management stays administrator-only.
+     */
     public function scopeAvailableTo(Builder $query, User $user): Builder
     {
         if ($user->can('email_accounts.manage')) {
             return $query;
         }
 
-        return $query->where(function (Builder $builder) use ($user) {
-            $builder->whereNull('user_id')
-                ->orWhere('user_id', $user->id);
+        return $query->where(function (Builder $builder) use ($user): void {
+            $builder->where('user_id', $user->id)
+                ->orWhere(function (Builder $central): void {
+                    $central->where('is_central', true)
+                        ->where('is_active', true);
+                });
         });
+    }
+
+    /**
+     * Accounts shown on the sending accounts management screen.
+     */
+    public function scopeManageableBy(Builder $query, User $user): Builder
+    {
+        if ($user->can('email_accounts.manage')) {
+            return $query;
+        }
+
+        return $query->where('user_id', $user->id);
+    }
+
+    public function scopeCentral(Builder $query): Builder
+    {
+        return $query->where('is_central', true);
+    }
+
+    public function isCentral(): bool
+    {
+        return (bool) $this->is_central;
     }
 
     public function scopeOwnedBy(Builder $query, User $user): Builder

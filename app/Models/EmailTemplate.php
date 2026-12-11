@@ -19,9 +19,9 @@ class EmailTemplate extends Model
 
     public const TYPES = [
         self::TYPE_INITIAL => 'Initial outreach',
-        self::TYPE_FIRST_FOLLOW_UP => 'First follow-up',
-        self::TYPE_SECOND_FOLLOW_UP => 'Second follow-up',
-        self::TYPE_FINAL_FOLLOW_UP => 'Final follow-up',
+        self::TYPE_FIRST_FOLLOW_UP => 'First repeat',
+        self::TYPE_SECOND_FOLLOW_UP => 'Second repeat',
+        self::TYPE_FINAL_FOLLOW_UP => 'Final repeat',
         self::TYPE_GENERIC => 'General',
     ];
 

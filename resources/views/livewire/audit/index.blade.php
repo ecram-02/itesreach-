@@ -144,8 +144,8 @@
                                 @foreach ($keys as $key)
                                     <tr>
                                         <td><span class="cell-title">{{ $key }}</span></td>
-                                        <td><code style="font-size: 10px;">{{ is_scalar($old[$key] ?? null) ? ($old[$key] ?? '—') : json_encode($old[$key] ?? null) }}</code></td>
-                                        <td><code style="font-size: 10px;">{{ is_scalar($new[$key] ?? null) ? ($new[$key] ?? '—') : json_encode($new[$key] ?? null) }}</code></td>
+                                        <td class="mobile-show"><span class="mobile-label">Old value</span><code style="font-size: 10px;">{{ is_scalar($old[$key] ?? null) ? ($old[$key] ?? '—') : json_encode($old[$key] ?? null) }}</code></td>
+                                        <td class="mobile-show"><span class="mobile-label">New value</span><code style="font-size: 10px;">{{ is_scalar($new[$key] ?? null) ? ($new[$key] ?? '—') : json_encode($new[$key] ?? null) }}</code></td>
                                     </tr>
                                 @endforeach
                             </tbody>

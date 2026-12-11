@@ -48,7 +48,6 @@ class DispatchDueFollowUps implements ShouldQueue
                 'campaign.template',
                 'campaign.owner',
                 'campaign.followUpRule.steps',
-                'contact.organisation',
                 'campaignContact',
                 'step.template',
             ])
@@ -106,8 +105,8 @@ class DispatchDueFollowUps implements ShouldQueue
             return;
         }
 
-        if (! $template || ! $campaign->follow_up_enabled) {
-            $this->cancel($followUp, 'template_missing');
+        if (! $campaign->follow_up_enabled) {
+            $this->cancel($followUp, 'repeat_emails_disabled');
 
             return;
         }
@@ -164,7 +163,7 @@ class DispatchDueFollowUps implements ShouldQueue
                     'campaign_contact_id' => $member->id,
                     'scheduled_follow_up_id' => $followUp->id,
                     'email_account_id' => $account->id,
-                    'email_template_id' => $template->id,
+                    'email_template_id' => $template?->id,
                     'direction' => EmailMessage::DIRECTION_OUTGOING,
                     'kind' => EmailMessage::KIND_FOLLOW_UP,
                     'idempotency_key' => $key,
@@ -209,7 +208,7 @@ class DispatchDueFollowUps implements ShouldQueue
                 return $message;
             });
         } catch (\Throwable $exception) {
-            Log::warning('ITES Reach follow-up dispatch failed', [
+            Log::warning('ITES Reach repeat email dispatch failed', [
                 'scheduled_follow_up_id' => $followUp->id,
                 'error' => $exception->getMessage(),
             ]);

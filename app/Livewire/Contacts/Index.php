@@ -3,7 +3,6 @@
 namespace App\Livewire\Contacts;
 
 use App\Models\Contact;
-use App\Models\Organisation;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\ContactImportService;
@@ -27,9 +26,6 @@ class Index extends Component
     public string $status = '';
 
     #[Url(except: '')]
-    public string $organisation = '';
-
-    #[Url(except: '')]
     public string $officer = '';
 
     #[Url(except: '')]
@@ -50,14 +46,14 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'status', 'organisation', 'officer', 'category'], true)) {
+        if (in_array($property, ['search', 'status', 'officer', 'category'], true)) {
             $this->resetPage();
         }
     }
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'organisation', 'officer', 'category');
+        $this->reset('search', 'status', 'officer', 'category');
         $this->resetPage();
     }
 
@@ -111,13 +107,13 @@ class Index extends Component
     {
         $this->authorize('export', Contact::class);
 
-        $query = $this->filteredQuery()->with(['organisation', 'assignedOfficer'])->orderBy('first_name');
+        $query = $this->filteredQuery()->with('assignedOfficer')->orderBy('first_name');
 
         app(AuditLogger::class)->log('contacts.exported', Contact::class, newValues: ['filters' => request()->query()]);
 
         return response()->streamDownload(function () use ($query) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['first_name', 'last_name', 'email', 'organisation', 'position', 'phone', 'country', 'category', 'status', 'assigned_officer', 'last_contacted_at', 'created_at']);
+            fputcsv($handle, ['first_name', 'last_name', 'email', 'position', 'phone', 'country', 'category', 'status', 'assigned_officer', 'last_contacted_at', 'created_at']);
 
             $query->chunk(500, function ($contacts) use ($handle) {
                 foreach ($contacts as $contact) {
@@ -125,7 +121,6 @@ class Index extends Component
                         $contact->first_name,
                         $contact->last_name,
                         $contact->email,
-                        $contact->organisation?->name,
                         $contact->position,
                         $contact->phone,
                         $contact->country,
@@ -152,11 +147,9 @@ class Index extends Component
                     ->where('first_name', 'like', $term)
                     ->orWhere('last_name', 'like', $term)
                     ->orWhere('email', 'like', $term)
-                    ->orWhere('position', 'like', $term)
-                    ->orWhereHas('organisation', fn ($org) => $org->where('name', 'like', $term)));
+                    ->orWhere('position', 'like', $term));
             })
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
-            ->when($this->organisation !== '', fn ($query) => $query->where('organisation_id', (int) $this->organisation))
             ->when($this->officer !== '', fn ($query) => $query->where('assigned_officer_id', (int) $this->officer))
             ->when($this->category !== '', fn ($query) => $query->where('category', $this->category));
     }
@@ -164,14 +157,13 @@ class Index extends Component
     public function render()
     {
         $contacts = $this->filteredQuery()
-            ->with(['organisation', 'assignedOfficer'])
+            ->with('assignedOfficer')
             ->withCount('campaignContacts')
             ->latest('updated_at')
             ->paginate(15);
 
         return view('livewire.contacts.index', [
             'contacts' => $contacts,
-            'organisations' => Organisation::query()->orderBy('name')->get(['id', 'name']),
             'officers' => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'categories' => Contact::query()
                 ->visibleTo(auth()->user())
@@ -189,7 +181,7 @@ class Index extends Component
                 Contact::STATUS_UNSUBSCRIBED => 'Unsubscribed',
                 Contact::STATUS_FAILED => 'Failed',
             ],
-            'hasFilters' => $this->search !== '' || $this->status !== '' || $this->organisation !== '' || $this->officer !== '' || $this->category !== '',
+            'hasFilters' => $this->search !== '' || $this->status !== '' || $this->officer !== '' || $this->category !== '',
         ]);
     }
 }

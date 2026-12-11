@@ -43,7 +43,7 @@
                     <strong>{{ $contact?->email ?? 'This address' }}</strong> has been added to the ITES suppression list.
                     You will not receive further outreach emails from any ITES campaign.
                 </div>
-                <p style="margin-top:16px;">Any pending follow-up emails for this address have been cancelled. This does not affect replies to messages you send us directly.</p>
+                <p style="margin-top:16px;">Any pending repeat emails for this address have been cancelled. This does not affect replies to messages you send us directly.</p>
                 <p class="muted">If this was a mistake, contact the ITES outreach team at {{ config('mail.from.address') }} and we can review your preferences.</p>
             @else
                 <h1>Manage your email preferences</h1>

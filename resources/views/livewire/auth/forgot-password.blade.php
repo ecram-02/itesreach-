@@ -1,6 +1,6 @@
 <div>
 <a href="{{ route('login') }}" class="auth-back" wire:navigate>
-    <x-icon name="arrow-left" :size="12" />
+    <x-icon name="chevron-left" :size="12" />
     Back to sign in
 </a>
 
@@ -18,7 +18,7 @@
 
     <div style="margin-top: 20px;">
         <a href="{{ route('login') }}" class="button button-secondary button-full" wire:navigate>
-            <x-icon name="arrow-left" :size="14" />
+            <x-icon name="chevron-left" :size="14" />
             Return to sign in
         </a>
     </div>

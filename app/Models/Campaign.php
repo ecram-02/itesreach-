@@ -31,6 +31,15 @@ class Campaign extends Model
         self::STATUS_CANCELLED,
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Campaign $campaign): void {
+            if ($campaign->created_by_id === null && auth()->check()) {
+                $campaign->created_by_id = auth()->id();
+            }
+        });
+    }
+
     protected $fillable = [
         'name',
         'description',
@@ -39,7 +48,9 @@ class Campaign extends Model
         'email_template_id',
         'follow_up_rule_id',
         'owner_id',
+        'created_by_id',
         'subject',
+        'body_html',
         'status',
         'start_date',
         'follow_up_enabled',
@@ -98,6 +109,11 @@ class Campaign extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_id');
     }
 
     public function assignedUsers(): BelongsToMany

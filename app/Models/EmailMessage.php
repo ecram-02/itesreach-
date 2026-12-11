@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class EmailMessage extends Model
 {
@@ -182,5 +183,68 @@ class EmailMessage extends Model
     public function previewText(): string
     {
         return $this->snippet ?: str(strip_tags((string) $this->body_html ?: $this->body_text))->limit(220)->toString();
+    }
+
+    /**
+     * Subjects imported from IMAP can arrive MIME-encoded. Decode them for display.
+     */
+    public function displaySubject(): string
+    {
+        $subject = trim((string) ($this->subject ?? ''));
+
+        if ($subject !== '' && str_contains($subject, '=?')) {
+            $decoded = @iconv_mime_decode($subject, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8');
+
+            if (is_string($decoded) && $decoded !== '') {
+                $subject = trim($decoded);
+            }
+        }
+
+        return $subject !== '' ? $subject : 'Reply';
+    }
+
+    /**
+     * The human-written part of a reply, with quoted history and signature
+     * blocks removed so response views show what the contact actually said.
+     */
+    public function responseText(?int $limit = null): string
+    {
+        $raw = trim((string) ($this->body_text ?: strip_tags((string) $this->body_html)));
+        $raw = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $raw = str_replace(["\r\n", "\r"], "\n", $raw);
+
+        $clean = [];
+
+        foreach (explode("\n", $raw) as $line) {
+            $line = trim($line, " \t\n\r\0\x0B\u{00A0}");
+            $line = preg_replace('/[ \t]+/', ' ', $line) ?? '';
+
+            if ($line === '') {
+                if ($clean !== [] && end($clean) !== '') {
+                    $clean[] = '';
+                }
+
+                continue;
+            }
+
+            if (str_starts_with($line, '>')
+                || preg_match('/^On\s.+\swrote:$/i', $line)
+                || preg_match('/^From:\s/i', $line)
+                || preg_match('/^-{2,}\s*$/', $line)
+                || preg_match('/^_{5,}$/', $line)
+                || stripos($line, 'You are receiving this message because ITES') !== false) {
+                break;
+            }
+
+            $clean[] = $line;
+        }
+
+        $text = trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $clean)) ?? '');
+
+        if ($text === '') {
+            $text = trim(preg_replace('/\s+/', ' ', strip_tags($raw)) ?? '');
+        }
+
+        return $limit === null ? $text : Str::limit($text, $limit);
     }
 }

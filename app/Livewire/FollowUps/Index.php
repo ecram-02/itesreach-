@@ -16,7 +16,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 #[Layout('components.layouts.app')]
-#[Title('Follow-up automation')]
+#[Title('Repeat emails')]
 class Index extends Component
 {
     use WithPagination;
@@ -162,7 +162,7 @@ class Index extends Component
             'timezone' => ['required', 'string', \Illuminate\Validation\Rule::in(timezone_identifiers_list())],
             'steps' => ['required', 'array', 'min:1', 'max:10'],
             'steps.*.delay_days' => ['required', 'integer', 'min:1', 'max:60'],
-            'steps.*.email_template_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('email_templates', 'id')],
+            'steps.*.email_template_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('email_templates', 'id')],
         ]);
 
         $validated['max_follow_ups'] = min($validated['max_follow_ups'], count($validated['steps']));
@@ -190,14 +190,14 @@ class Index extends Component
                 $rule->steps()->create([
                     'sequence' => $index + 1,
                     'delay_days' => (int) $step['delay_days'],
-                    'email_template_id' => (int) $step['email_template_id'],
+                    'email_template_id' => filled($step['email_template_id'] ?? null) ? (int) $step['email_template_id'] : null,
                 ]);
             }
         });
 
         $this->showForm = false;
         $this->editing = null;
-        $this->dispatch('notify', type: 'success', message: 'Follow-up rule saved. New campaign schedules use the latest steps.');
+        $this->dispatch('notify', type: 'success', message: 'Repeat email rule saved. New campaign schedules use the latest steps.');
     }
 
     public function makeDefault(int $ruleId): void
@@ -211,7 +211,7 @@ class Index extends Component
             app(AuditLogger::class)->log('follow_up_rule.default', $rule);
         });
 
-        $this->dispatch('notify', type: 'success', message: 'Default follow-up rule updated.');
+        $this->dispatch('notify', type: 'success', message: 'Default repeat email rule updated.');
     }
 
     public function delete(int $ruleId): void
@@ -222,7 +222,7 @@ class Index extends Component
         app(AuditLogger::class)->log('follow_up_rule.deleted', $rule, $rule->only(['name']));
         $rule->delete();
 
-        $this->dispatch('notify', type: 'success', message: 'Follow-up rule deleted.');
+        $this->dispatch('notify', type: 'success', message: 'Repeat email rule deleted.');
     }
 
     public function cancelScheduled(int $scheduledId): void
@@ -231,7 +231,7 @@ class Index extends Component
         $this->authorize('manage', FollowUpRule::class);
 
         if (! in_array($followUp->status, [ScheduledFollowUp::STATUS_PENDING, ScheduledFollowUp::STATUS_QUEUED], true)) {
-            $this->dispatch('notify', type: 'warning', message: 'This follow-up has already been processed.');
+            $this->dispatch('notify', type: 'warning', message: 'This repeat email has already been processed.');
 
             return;
         }
@@ -243,7 +243,7 @@ class Index extends Component
         ])->save();
 
         app(AuditLogger::class)->log('scheduled_follow_up.cancelled', $followUp);
-        $this->dispatch('notify', type: 'success', message: 'Scheduled follow-up cancelled.');
+        $this->dispatch('notify', type: 'success', message: 'Scheduled repeat email cancelled.');
     }
 
     public function dispatchDue(): void
@@ -256,14 +256,14 @@ class Index extends Component
             ->count();
 
         if ($due === 0) {
-            $this->dispatch('notify', type: 'info', message: 'There are no due follow-ups to dispatch.');
+            $this->dispatch('notify', type: 'info', message: 'There are no due repeat emails to dispatch.');
 
             return;
         }
 
         DispatchDueFollowUps::dispatch();
 
-        $this->dispatch('notify', type: 'success', message: $due.' due '.str('follow-up')->plural($due).' queued for dispatch. Sending rules and suppression checks are applied before each send.');
+        $this->dispatch('notify', type: 'success', message: $due.' due '.str('repeat email')->plural($due).' queued for dispatch. Sending rules and suppression checks are applied before each send.');
     }
 
     public function render()

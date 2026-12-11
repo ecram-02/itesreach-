@@ -52,7 +52,6 @@ class SendEmailMessage implements ShouldQueue
                 'campaign.template',
                 'campaign.owner',
                 'campaign.followUpRule.steps',
-                'contact.organisation',
                 'campaignContact',
                 'scheduledFollowUp',
             ])
@@ -117,7 +116,7 @@ class SendEmailMessage implements ShouldQueue
                 ->exists();
 
             if ($duplicate) {
-                $this->cancelMessage($message, 'This follow-up has already been sent.');
+                $this->cancelMessage($message, 'This repeat email has already been sent.');
 
                 return;
             }
@@ -157,8 +156,10 @@ class SendEmailMessage implements ShouldQueue
             ],
         );
 
-        $inReplyTo = $message->kind === EmailMessage::KIND_FOLLOW_UP ? $conversation->root_message_id : null;
-        $references = $message->kind === EmailMessage::KIND_FOLLOW_UP ? $conversation->root_message_id : null;
+        // Repeat emails are sent as fresh, independent messages. They are not
+        // threaded as replies to the initial campaign email.
+        $inReplyTo = null;
+        $references = null;
 
         $headers = [
             'List-Unsubscribe' => '<'.route('unsubscribe.show', ['token' => $member->unsubscribe_token]).'>',
@@ -202,7 +203,7 @@ class SendEmailMessage implements ShouldQueue
                 'failure_reason' => null,
                 'headers' => [
                     'message_id' => $messageId,
-                    'in_reply_to' => $conversation->root_message_id,
+                    'in_reply_to' => null,
                 ],
             ])->save();
 
@@ -278,7 +279,7 @@ class SendEmailMessage implements ShouldQueue
             $activity->log(
                 $message->kind === EmailMessage::KIND_FOLLOW_UP ? 'follow_up_sent' : 'email_sent',
                 $message->kind === EmailMessage::KIND_FOLLOW_UP
-                    ? 'Follow-up step '.(int) $message->scheduledFollowUp?->sequence.' sent to '.$contact->email.'.'
+                    ? 'Repeat email step '.(int) $message->scheduledFollowUp?->sequence.' sent to '.$contact->email.'.'
                     : 'Initial campaign email sent to '.$contact->email.'.',
                 contact: $contact,
                 campaign: $campaign,

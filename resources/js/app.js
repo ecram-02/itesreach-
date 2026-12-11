@@ -1,3 +1,4 @@
+import '@fontsource-variable/inter';
 import './bootstrap';
 import ApexCharts from 'apexcharts';
 
@@ -9,7 +10,7 @@ const ITESReach = {
     defaults() {
         return {
             chart: {
-                fontFamily: "'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif",
+                fontFamily: "'Inter Variable', Inter, 'Instrument Sans', ui-sans-serif, system-ui, sans-serif",
                 toolbar: { show: false },
                 zoom: { enabled: false },
                 parentHeightOffset: 0,

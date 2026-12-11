@@ -21,7 +21,7 @@
     </div>
 
     <div class="topbar-actions">
-        <span class="automation-chip {{ $automationEnabled ? '' : 'is-off' }}" title="{{ $automationEnabled ? 'Mailbox sync and follow-up automation are enabled' : 'Automation is globally paused in settings' }}">
+        <span class="automation-chip {{ $automationEnabled ? '' : 'is-off' }}" title="{{ $automationEnabled ? 'Mailbox sync and repeat email automation are enabled' : 'Automation is globally paused in settings' }}">
             {{ $automationEnabled ? 'Automation active' : 'Automation paused' }}
         </span>
 
@@ -61,7 +61,7 @@
                         </div>
                         <div class="dropdown-divider"></div>
                         <a href="{{ route('responses.index') }}" class="dropdown-item">
-                            <x-icon name="arrow-right" :size="14" />
+                            <x-icon name="chevron-right" :size="14" />
                             Open response review
                         </a>
                     @endif
