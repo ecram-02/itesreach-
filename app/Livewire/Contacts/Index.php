@@ -32,9 +32,14 @@ class Index extends Component
     #[Url(except: '')]
     public string $officer = '';
 
+    #[Url(except: '')]
+    public string $category = '';
+
     public bool $showImport = false;
 
     public $importFile;
+
+    public string $importCategory = '';
 
     public array $importSummary = [];
 
@@ -45,14 +50,14 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'status', 'organisation', 'officer'], true)) {
+        if (in_array($property, ['search', 'status', 'organisation', 'officer', 'category'], true)) {
             $this->resetPage();
         }
     }
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'organisation', 'officer');
+        $this->reset('search', 'status', 'organisation', 'officer', 'category');
         $this->resetPage();
     }
 
@@ -60,13 +65,14 @@ class Index extends Component
     {
         $this->authorize('import', Contact::class);
         $this->reset('importFile', 'importSummary');
+        $this->importCategory = $this->category;
         $this->showImport = true;
     }
 
     public function closeImport(): void
     {
         $this->showImport = false;
-        $this->reset('importFile', 'importSummary');
+        $this->reset('importFile', 'importSummary', 'importCategory');
     }
 
     public function import(ContactImportService $importer): void
@@ -75,14 +81,18 @@ class Index extends Component
 
         $this->validate([
             'importFile' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'importCategory' => ['required', 'string', 'max:80'],
         ]);
 
-        $this->importSummary = $importer->import($this->importFile, auth()->user());
+        $this->importCategory = trim($this->importCategory);
+        $this->importSummary = $importer->import($this->importFile, auth()->user(), $this->importCategory);
+        $this->category = $this->importCategory;
+        $this->resetPage();
 
         $this->dispatch(
             'notify',
             type: empty($this->importSummary['errors']) ? 'success' : 'warning',
-            message: $this->importSummary['created'].' created, '.$this->importSummary['updated'].' updated, '.$this->importSummary['skipped'].' skipped.',
+            message: $this->importSummary['created'].' created, '.$this->importSummary['updated'].' updated, '.$this->importSummary['skipped'].' skipped in '.$this->importCategory.'.',
         );
     }
 
@@ -147,7 +157,8 @@ class Index extends Component
             })
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->organisation !== '', fn ($query) => $query->where('organisation_id', (int) $this->organisation))
-            ->when($this->officer !== '', fn ($query) => $query->where('assigned_officer_id', (int) $this->officer));
+            ->when($this->officer !== '', fn ($query) => $query->where('assigned_officer_id', (int) $this->officer))
+            ->when($this->category !== '', fn ($query) => $query->where('category', $this->category));
     }
 
     public function render()
@@ -162,6 +173,13 @@ class Index extends Component
             'contacts' => $contacts,
             'organisations' => Organisation::query()->orderBy('name')->get(['id', 'name']),
             'officers' => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'categories' => Contact::query()
+                ->visibleTo(auth()->user())
+                ->whereNotNull('category')
+                ->where('category', '!=', '')
+                ->distinct()
+                ->orderBy('category')
+                ->pluck('category'),
             'statuses' => [
                 Contact::STATUS_NEW => 'New',
                 Contact::STATUS_CONTACTED => 'Contacted',
@@ -171,7 +189,7 @@ class Index extends Component
                 Contact::STATUS_UNSUBSCRIBED => 'Unsubscribed',
                 Contact::STATUS_FAILED => 'Failed',
             ],
-            'hasFilters' => $this->search !== '' || $this->status !== '' || $this->organisation !== '' || $this->officer !== '',
+            'hasFilters' => $this->search !== '' || $this->status !== '' || $this->organisation !== '' || $this->officer !== '' || $this->category !== '',
         ]);
     }
 }

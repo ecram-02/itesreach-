@@ -125,7 +125,13 @@ echoed back to the browser. Each account has SMTP and IMAP connection tests, sta
 timestamps and per-account limits.
 
 Campaign creation is a three-step wizard: campaign details, recipient selection, then
-review. A draft cannot be created without at least one eligible recipient.
+review. At the review step you can either **Create & send now**, which creates the
+campaign and queues every selected recipient immediately, or **Save draft** for later.
+A campaign cannot be created without at least one eligible recipient.
+
+CSV contact imports ask for a category in the same wizard. Every valid row is assigned
+to that category, so imported contacts stay grouped instead of being scattered. The
+contacts list and the campaign recipient picker can both filter by category.
 
 > **Verification status:** the SMTP/IMAP integration is implemented and covered by
 > application tests with mocked transports, but it has **not** been verified against a

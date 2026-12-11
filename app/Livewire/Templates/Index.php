@@ -40,6 +40,12 @@ class Index extends Component
     public function mount(): void
     {
         $this->authorize('viewAny', EmailTemplate::class);
+
+        $editId = request()->integer('edit');
+
+        if ($editId > 0) {
+            $this->openEdit($editId);
+        }
     }
 
     public function updated(string $property): void

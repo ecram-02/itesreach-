@@ -2,17 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\QueueCampaignEmails;
 use App\Livewire\Campaigns\Form as CampaignForm;
+use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\EmailAccounts\Index as EmailAccountsIndex;
 use App\Models\ApplicationSetting;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailAccount;
+use App\Models\EmailTemplate;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -206,6 +212,113 @@ class SenderIdentityAndWizardTest extends TestCase
             ->assertSet('step', 1);
 
         $this->assertDatabaseCount('campaigns', 0);
+    }
+
+    public function test_campaign_wizard_can_create_and_send_to_every_recipient_immediately(): void
+    {
+        Queue::fake();
+
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+        $account = $this->sharedAccount();
+        $template = EmailTemplate::query()->create([
+            'name' => 'Wizard template',
+            'type' => EmailTemplate::TYPE_INITIAL,
+            'subject' => 'Hello {{first_name}}',
+            'body_html' => '<p>Dear {{first_name}},</p>',
+            'is_active' => true,
+            'created_by' => $manager->id,
+        ]);
+
+        $contacts = collect(range(1, 3))->map(fn (int $index) => Contact::query()->create([
+            'first_name' => 'Recipient '.$index,
+            'email' => 'recipient'.$index.'@example.test',
+            'category' => 'Schools',
+            'assigned_officer_id' => $manager->id,
+            'status' => Contact::STATUS_NEW,
+        ]));
+
+        Livewire::actingAs($manager)
+            ->test(CampaignForm::class)
+            ->set('name', 'Send immediately')
+            ->set('subject', 'Hello {{first_name}}')
+            ->set('email_account_id', $account->id)
+            ->set('email_template_id', $template->id)
+            ->set('owner_id', $manager->id)
+            ->set('follow_up_enabled', false)
+            ->call('nextStep')
+            ->assertHasNoErrors()
+            ->assertSet('step', 2)
+            ->set('selectedContacts', $contacts->pluck('id')->map(fn ($id) => (string) $id)->all())
+            ->call('nextStep')
+            ->assertHasNoErrors()
+            ->assertSet('step', 3)
+            ->call('createAndSend')
+            ->assertHasNoErrors();
+
+        $campaign = Campaign::query()->sole();
+
+        $this->assertSame(Campaign::STATUS_ACTIVE, $campaign->status);
+        $this->assertNotNull($campaign->launched_at);
+        $this->assertSame(3, $campaign->fresh()->total_recipients);
+        $this->assertSame(3, $campaign->campaignContacts()->where('status', CampaignContact::STATUS_PENDING)->count());
+
+        Queue::assertPushed(QueueCampaignEmails::class, fn (QueueCampaignEmails $job) => $job->campaignId === $campaign->id);
+    }
+
+    public function test_contact_import_places_every_row_in_the_category_chosen_in_the_wizard(): void
+    {
+        Storage::fake('local');
+
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        $csv = <<<'CSV'
+first_name,last_name,email,category
+Alpha,One,alpha@example.test,Old category
+Beta,Two,beta@example.test,
+CSV;
+
+        Livewire::actingAs($manager)
+            ->test(ContactsIndex::class)
+            ->call('openImport')
+            ->set('importCategory', 'Schools Blantyre')
+            ->set('importFile', UploadedFile::fake()->createWithContent('contacts.csv', $csv))
+            ->call('import')
+            ->assertHasNoErrors()
+            ->assertSet('importSummary.created', 2);
+
+        $this->assertSame(2, Contact::query()->where('category', 'Schools Blantyre')->count());
+        $this->assertDatabaseHas('contacts', [
+            'email' => 'alpha@example.test',
+            'category' => 'Schools Blantyre',
+        ]);
+        $this->assertDatabaseHas('contacts', [
+            'email' => 'beta@example.test',
+            'category' => 'Schools Blantyre',
+        ]);
+    }
+
+    public function test_template_page_opens_the_requested_template_for_editing(): void
+    {
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+        $template = EmailTemplate::query()->create([
+            'name' => 'Partnership introduction',
+            'type' => EmailTemplate::TYPE_INITIAL,
+            'subject' => 'Hello',
+            'body_html' => '<p>Hello</p>',
+            'is_active' => true,
+            'created_by' => $manager->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('templates.index', ['edit' => $template->id]))
+            ->assertOk()
+            ->assertSee('Edit template')
+            ->assertSee('Partnership introduction');
+
+        $this->actingAs($manager)
+            ->get(route('templates.index'))
+            ->assertOk()
+            ->assertDontSee('Edit template');
     }
 
     private function userWithRole(string $role): User

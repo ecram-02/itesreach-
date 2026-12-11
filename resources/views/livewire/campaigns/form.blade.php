@@ -4,7 +4,7 @@
         :title="$isEditing ? 'Edit campaign' : 'New campaign'"
         :description="$isEditing
             ? 'Refine the audience, message and sending rules while the campaign is still in draft.'
-            : 'Set the campaign brief, choose recipients and review everything before the draft is created.'"
+            : 'Set the brief, choose recipients and review. You can send immediately or save the campaign as a draft.'"
         :back="$isEditing ? route('campaigns.show', $campaign) : route('campaigns.index')"
         :back-label="$isEditing ? 'Back to campaign' : 'Back to campaigns'"
     />
@@ -78,8 +78,18 @@
                         @if ($selectedTemplate)
                             <div class="email-preview section-spaced">
                                 <div class="email-preview-head">
-                                    <small>Template preview</small>
-                                    <strong>{{ $selectedTemplate->subject }}</strong>
+                                    <div class="inline" style="justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%;">
+                                        <div>
+                                            <small>Template preview</small>
+                                            <strong>{{ $selectedTemplate->subject }}</strong>
+                                        </div>
+                                        @can('update', $selectedTemplate)
+                                            <a href="{{ route('templates.index', ['edit' => $selectedTemplate->id]) }}" target="_blank" rel="noopener" class="button button-secondary button-small">
+                                                <x-icon name="edit" :size="12" />
+                                                Edit template
+                                            </a>
+                                        @endcan
+                                    </div>
                                     <p>Merge variables are replaced with each recipient's details when the email is sent.</p>
                                 </div>
                                 <div class="email-preview-body">
@@ -224,13 +234,20 @@
                 <x-panel title="Choose recipients" description="Select the contacts who should receive this campaign. Suppressed, bounced and unsubscribed contacts are excluded automatically.">
                     <div class="table-toolbar" style="padding: 0 0 12px;">
                         <div class="table-toolbar-left">
-                            <label class="table-search" style="width: 100%;">
+                            <label class="table-search" style="min-width: 220px; flex: 1;">
                                 <x-icon name="search" :size="14" />
                                 <input type="search" wire:model.live.debounce.300ms="contactSearch" placeholder="Search by name, email or organisation…" aria-label="Search contacts to add">
                             </label>
+                            <select class="filter-select" wire:model.live="recipientCategory" aria-label="Filter contacts by category">
+                                <option value="">All categories</option>
+                                @foreach ($recipientCategories as $item)
+                                    <option value="{{ $item }}">{{ $item }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="table-toolbar-right">
                             <button type="button" class="button button-secondary button-small" wire:click="selectCurrentPage">Select page</button>
+                            <button type="button" class="button button-secondary button-small" wire:click="selectAllMatching" @disabled($availableContacts->total() === 0)>Select all matching ({{ $availableContacts->total() }})</button>
                             <button type="button" class="button button-ghost button-small" wire:click="clearSelection" @disabled(count($selectedContacts) === 0)>Clear</button>
                         </div>
                     </div>
@@ -254,7 +271,7 @@
                                     <span class="avatar">{{ $contact->initials() }}</span>
                                     <span class="record-identity-copy" style="flex:1; min-width:0;">
                                         <strong>{{ $contact->full_name }}</strong>
-                                        <small>{{ $contact->email }}{{ $contact->organisation ? ' · '.$contact->organisation->name : '' }}</small>
+                                        <small>{{ $contact->email }}{{ $contact->category ? ' · '.$contact->category : '' }}{{ $contact->organisation ? ' · '.$contact->organisation->name : '' }}</small>
                                     </span>
                                     <x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" />
                                 </label>
@@ -272,7 +289,7 @@
                     <div>
                         <small class="muted-small">Selected recipients</small>
                         <strong class="wizard-count">{{ count($selectedContacts) }}</strong>
-                        <p class="muted-small">Choose at least one contact to continue. You can add more recipients after the draft is created.</p>
+                        <p class="muted-small">Choose at least one contact to continue. “Select all matching” includes every contact that matches the current search and category, not only this page.</p>
                     </div>
                     <div class="action-group">
                         <button type="button" class="button button-secondary" wire:click="previousStep">
@@ -290,7 +307,7 @@
 
         @if (! $isEditing && $step === 3)
             <div class="wizard-review">
-                <x-panel title="Review campaign" description="Check the brief and audience. The campaign will be created as a draft; no email is sent until you launch it.">
+                <x-panel title="Review campaign" description="Check the brief and audience. Send now to create the campaign and queue every selected email, or save it as a draft for later.">
                     <dl class="review-grid">
                         <div><dt>Campaign</dt><dd>{{ $name }}</dd></div>
                         <div><dt>Subject</dt><dd>{{ $subject }}</dd></div>
@@ -303,9 +320,17 @@
                     </dl>
 
                     @if ($selectedTemplate)
-                        <div class="form-note" style="margin-top: 14px;">
-                            <x-icon name="template" :size="14" />
-                            <span>Initial template: <strong>{{ $selectedTemplate->name }}</strong></span>
+                        <div class="form-note" style="margin-top: 14px; align-items: center; justify-content: space-between; gap: 12px;">
+                            <span class="inline" style="gap: 8px;">
+                                <x-icon name="template" :size="14" />
+                                <span>Initial template: <strong>{{ $selectedTemplate->name }}</strong></span>
+                            </span>
+                            @can('update', $selectedTemplate)
+                                <a href="{{ route('templates.index', ['edit' => $selectedTemplate->id]) }}" target="_blank" rel="noopener" class="button button-secondary button-small">
+                                    <x-icon name="edit" :size="12" />
+                                    Edit template
+                                </a>
+                            @endcan
                         </div>
                     @endif
                 </x-panel>
@@ -316,6 +341,7 @@
                             <thead>
                                 <tr>
                                     <th>Contact</th>
+                                    <th>Category</th>
                                     <th>Organisation</th>
                                     <th>Status</th>
                                 </tr>
@@ -332,6 +358,7 @@
                                                 </span>
                                             </div>
                                         </td>
+                                        <td>{{ $contact->category ?? '—' }}</td>
                                         <td>{{ $contact->organisation?->name ?? '—' }}</td>
                                         <td><x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" /></td>
                                     </tr>
@@ -346,17 +373,29 @@
                         <x-icon name="arrow-left" :size="14" />
                         Back to recipients
                     </button>
-                    <button type="button" class="button button-primary" wire:click="createCampaign" wire:loading.attr="disabled" wire:target="createCampaign" @disabled($reviewContacts->isEmpty())>
+                    <button type="button" class="button button-secondary" wire:click="createCampaign" wire:loading.attr="disabled" wire:target="createCampaign" @disabled($reviewContacts->isEmpty())>
                         <span wire:loading.remove wire:target="createCampaign" class="inline">
-                            <x-icon name="check" :size="14" />
-                            Create draft campaign
+                            Save draft
                         </span>
                         <span wire:loading wire:target="createCampaign" class="inline">
+                            <span class="spinner" style="border-color: rgba(37,99,235,.45); border-top-color:var(--blue);"></span>
+                            Saving…
+                        </span>
+                    </button>
+                    <button type="button" class="button button-primary" wire:click="createAndSend" wire:loading.attr="disabled" wire:target="createAndSend" @disabled($reviewContacts->isEmpty() || ! $selectedTemplate)>
+                        <span wire:loading.remove wire:target="createAndSend" class="inline">
+                            <x-icon name="send" :size="14" />
+                            Create &amp; send now
+                        </span>
+                        <span wire:loading wire:target="createAndSend" class="inline">
                             <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color:#fff;"></span>
-                            Creating…
+                            Creating and queuing…
                         </span>
                     </button>
                 </div>
+                @if (! $selectedTemplate)
+                    <p class="field-hint" style="text-align: right;">Choose an initial template in step one to enable sending.</p>
+                @endif
             </div>
         @endif
     </form>

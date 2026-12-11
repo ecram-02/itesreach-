@@ -45,6 +45,12 @@
                         <option value="{{ $org->id }}">{{ $org->name }}</option>
                     @endforeach
                 </select>
+                <select class="filter-select" wire:model.live="category" aria-label="Filter by category">
+                    <option value="">All categories</option>
+                    @foreach ($categories as $item)
+                        <option value="{{ $item }}">{{ $item }}</option>
+                    @endforeach
+                </select>
                 <select class="filter-select" wire:model.live="officer" aria-label="Filter by assigned officer">
                     <option value="">All officers</option>
                     @foreach ($officers as $item)
@@ -85,6 +91,7 @@
                         <tr>
                             <th>Contact</th>
                             <th>Organisation</th>
+                            <th>Category</th>
                             <th>Status</th>
                             <th>Assigned to</th>
                             <th class="numeric">Campaigns</th>
@@ -105,6 +112,7 @@
                                     </div>
                                 </td>
                                 <td>{{ $contact->organisation?->name ?? '—' }}</td>
+                                <td>{{ $contact->category ?? '—' }}</td>
                                 <td><x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" /></td>
                                 <td>{{ $contact->assignedOfficer?->name ?? 'Unassigned' }}</td>
                                 <td class="numeric">{{ number_format($contact->campaign_contacts_count) }}</td>
@@ -147,14 +155,23 @@
         @endif
     </x-panel>
 
-    <x-modal :show="$showImport" close="closeImport" title="Import contacts" description="Upload a CSV with a header row. Existing addresses are updated when you have permission." size="wide">
+    <x-modal :show="$showImport" close="closeImport" title="Import contacts" description="Choose the category for this file, then upload a CSV with a header row. Every valid contact is added to that category." size="wide">
         @if (empty($importSummary))
             <div class="stack">
+                <x-field label="Category name" name="importCategory" required hint="Create a new category or choose an existing one. All contacts in this file will be grouped here.">
+                    <input type="text" list="contact-category-options" class="form-control @error('importCategory') is-invalid @enderror" wire:model="importCategory" placeholder="e.g. Schools – Blantyre">
+                    <datalist id="contact-category-options">
+                        @foreach ($categories as $item)
+                            <option value="{{ $item }}"></option>
+                        @endforeach
+                    </datalist>
+                </x-field>
                 <div class="alert alert-info">
                     <x-icon name="info" :size="15" />
                     <div>
                         <strong>Required columns:</strong> <code>first_name</code>, <code>email</code>.
-                        Optional: <code>last_name</code>, <code>organisation</code>, <code>position</code>, <code>phone</code>, <code>country</code>, <code>category</code>, <code>notes</code>.
+                        Optional: <code>last_name</code>, <code>organisation</code>, <code>position</code>, <code>phone</code>, <code>country</code>, <code>notes</code>.
+                        Any <code>category</code> column in the file is replaced by the category above.
                     </div>
                 </div>
                 <div class="form-note">
@@ -170,6 +187,7 @@
                 @enderror
             </div>
         @else
+            <p class="muted-small" style="margin: 0 0 12px;">Imported into category <strong>{{ $importCategory }}</strong>.</p>
             <div class="stat-grid stat-grid-compact" style="margin-bottom: 14px;">
                 <x-stat-card label="Created" :value="number_format($importSummary['created'])" icon="plus" tone="teal" />
                 <x-stat-card label="Updated" :value="number_format($importSummary['updated'])" icon="edit" tone="blue" />

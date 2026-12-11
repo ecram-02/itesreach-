@@ -11,15 +11,18 @@ use Illuminate\Support\Facades\Validator;
 
 class ContactImportService
 {
-    public function import(UploadedFile $file, User $actor): array
+    public function import(UploadedFile $file, User $actor, ?string $category = null): array
     {
+        $category = $category !== null ? trim($category) : null;
+        $category = $category !== null && $category !== '' ? mb_substr($category, 0, 80) : null;
+
         $handle = fopen($file->getRealPath(), 'r');
 
         if ($handle === false) {
             return ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => ['The uploaded file could not be read.']];
         }
 
-        $headers = fgetcsv($handle);
+        $headers = fgetcsv($handle, 0, ',', '"', '');
         $headers = array_map(fn ($header) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $header))), $headers ?: []);
         $required = ['email', 'first_name'];
 
@@ -34,7 +37,7 @@ class ContactImportService
         $canAssignOthers = $actor->can('contacts.view.all');
         $canUpdate = $actor->can('contacts.update');
 
-        while (($row = fgetcsv($handle)) !== false) {
+        while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
             $rowNumber++;
 
             if ($rowNumber > 5001) {
@@ -46,7 +49,10 @@ class ContactImportService
                 continue;
             }
 
-            $data = [];
+            $data = array_fill_keys([
+                'first_name', 'last_name', 'email', 'position', 'phone',
+                'country', 'category', 'organisation', 'notes',
+            ], '');
 
             foreach ($headers as $index => $header) {
                 $data[$header] = trim((string) ($row[$index] ?? ''));
@@ -106,7 +112,7 @@ class ContactImportService
                     'position' => $data['position'] ?: null,
                     'phone' => $data['phone'] ?: null,
                     'country' => $data['country'] ?: null,
-                    'category' => $data['category'] ?: null,
+                    'category' => $category ?? ($data['category'] ?: null),
                     'organisation_id' => $organisationId,
                     'notes' => $data['notes'] ?: null,
                     'source' => 'import',
@@ -144,6 +150,7 @@ class ContactImportService
             'created' => $summary['created'],
             'updated' => $summary['updated'],
             'skipped' => $summary['skipped'],
+            'category' => $category,
             'file' => $file->getClientOriginalName(),
         ]);
 

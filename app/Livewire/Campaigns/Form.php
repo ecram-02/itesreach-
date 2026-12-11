@@ -11,6 +11,7 @@ use App\Models\FollowUpRule;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use App\Services\CampaignSendingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -66,6 +67,8 @@ class Form extends Component
     public int $step = 1;
 
     public string $contactSearch = '';
+
+    public string $recipientCategory = '';
 
     /** @var array<int, string|int> */
     public array $selectedContacts = [];
@@ -153,6 +156,11 @@ class Form extends Component
         $this->resetPage('wizardContacts');
     }
 
+    public function updatedRecipientCategory(): void
+    {
+        $this->resetPage('wizardContacts');
+    }
+
     public function nextStep(): void
     {
         if ($this->isEditing) {
@@ -194,6 +202,19 @@ class Form extends Component
         ]));
     }
 
+    public function selectAllMatching(): void
+    {
+        $ids = $this->availableContactsQuery()
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        $this->selectedContacts = array_values(array_unique([
+            ...array_filter($this->selectedContacts, fn ($id) => $id !== ''),
+            ...$ids,
+        ]));
+    }
+
     public function clearSelection(): void
     {
         $this->selectedContacts = [];
@@ -207,6 +228,48 @@ class Form extends Component
             return;
         }
 
+        [$campaign, $contacts] = $this->storeCampaign();
+
+        $this->dispatch('notify', type: 'success', message: 'Campaign created with '.$contacts->count().' '.str('recipient')->plural($contacts->count()).'. Review it and launch when ready.');
+
+        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+    }
+
+    public function createAndSend(CampaignSendingService $sender): void
+    {
+        $this->authorize('create', Campaign::class);
+
+        if ($this->isEditing) {
+            return;
+        }
+
+        if (! $this->email_template_id) {
+            $this->step = 1;
+
+            throw ValidationException::withMessages([
+                'email_template_id' => 'Choose an initial email template before sending this campaign.',
+            ]);
+        }
+
+        [$campaign, $contacts] = $this->storeCampaign();
+
+        try {
+            $sender->launch($campaign);
+            app(AuditLogger::class)->log('campaign.launched', $campaign);
+
+            $this->dispatch('notify', type: 'success', message: 'Campaign created and '.$contacts->count().' '.str('email')->plural($contacts->count()).' queued for immediate sending.');
+        } catch (\Throwable $exception) {
+            $this->dispatch('notify', type: 'danger', message: 'Campaign saved as a draft, but sending could not start: '.$exception->getMessage());
+        }
+
+        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+    }
+
+    /**
+     * @return array{0: Campaign, 1: \Illuminate\Support\Collection<int, Contact>}
+     */
+    private function storeCampaign(): array
+    {
         $validated = $this->validateDetails();
         $contactIds = $this->validatedSelection();
 
@@ -248,9 +311,7 @@ class Form extends Component
             'contact_ids' => $contacts->pluck('id')->all(),
         ]);
 
-        $this->dispatch('notify', type: 'success', message: 'Campaign created with '.$contacts->count().' '.str('recipient')->plural($contacts->count()).'. Review it and launch when ready.');
-
-        $this->redirect(route('campaigns.show', $campaign), navigate: true);
+        return [$campaign, $contacts];
     }
 
     public function save(): void
@@ -371,6 +432,7 @@ class Form extends Component
             ->visibleTo(auth()->user())
             ->eligibleForOutreach()
             ->with('organisation')
+            ->when($this->recipientCategory !== '', fn ($query) => $query->where('category', $this->recipientCategory))
             ->when(trim($this->contactSearch) !== '', function ($query) use ($term) {
                 $query->where(function ($inner) use ($term) {
                     $inner->where('first_name', 'like', $term)
@@ -420,6 +482,14 @@ class Form extends Component
             'availableContacts' => $availableContacts,
             'reviewContacts' => $reviewContacts,
             'selectedCount' => count(array_filter($this->selectedContacts, fn ($id) => $id !== '' && $id !== null)),
+            'recipientCategories' => Contact::query()
+                ->visibleTo(auth()->user())
+                ->eligibleForOutreach()
+                ->whereNotNull('category')
+                ->where('category', '!=', '')
+                ->distinct()
+                ->orderBy('category')
+                ->pluck('category'),
         ]);
     }
 }
