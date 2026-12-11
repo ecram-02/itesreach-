@@ -43,15 +43,14 @@ class Form extends Component
             $this->authorize('update', $contact);
             $this->contact = $contact;
             $this->isEditing = true;
-            $this->fill($contact->only([
-                'first_name', 'last_name', 'email', 'position', 'phone',
-                'country', 'category', 'assigned_officer_id', 'notes', 'timezone',
-            ]));
+            $this->first_name = (string) $contact->first_name;
             $this->last_name = (string) $contact->last_name;
+            $this->email = (string) $contact->email;
             $this->position = (string) $contact->position;
             $this->phone = (string) $contact->phone;
             $this->country = (string) $contact->country;
             $this->category = (string) $contact->category;
+            $this->assigned_officer_id = $contact->assigned_officer_id;
             $this->notes = (string) $contact->notes;
             $this->timezone = (string) $contact->timezone;
 

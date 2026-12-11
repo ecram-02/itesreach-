@@ -5,8 +5,18 @@
         :description="$isEditing
             ? 'Refine the audience, message and sending rules while the campaign is still in draft.'
             : 'Write the email, choose recipients and send.'"
-        :back="$isEditing ? route('campaigns.show', $campaign) : route('campaigns.index')"
-        :back-label="$isEditing ? 'Back to campaign' : 'Back to campaigns'"
+        :breadcrumbs="$isEditing
+            ? [
+                ['label' => 'Dashboard', 'url' => route('dashboard')],
+                ['label' => 'Campaigns', 'url' => route('campaigns.index')],
+                ['label' => $campaign->name, 'url' => route('campaigns.show', $campaign)],
+                ['label' => 'Edit campaign'],
+            ]
+            : [
+                ['label' => 'Dashboard', 'url' => route('dashboard')],
+                ['label' => 'Campaigns', 'url' => route('campaigns.index')],
+                ['label' => 'New campaign'],
+            ]"
     />
 
     @if ($accounts->isEmpty())

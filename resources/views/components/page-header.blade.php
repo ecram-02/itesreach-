@@ -7,21 +7,21 @@
     'breadcrumbs' => [],
 ])
 
+@php
+    $trail = $breadcrumbs;
+
+    if (empty($trail) && filled($title)) {
+        $trail = [
+            ['label' => 'Dashboard', 'url' => route('dashboard')],
+            ['label' => $title],
+        ];
+    }
+@endphp
+
 <div {{ $attributes->merge(['class' => 'page-header']) }}>
     <div class="page-header-copy">
-        @if (! empty($breadcrumbs))
-            <nav class="breadcrumbs" aria-label="Breadcrumb">
-                @foreach ($breadcrumbs as $crumb)
-                    @if (! $loop->first)
-                        <x-icon name="chevron-right" :size="10" />
-                    @endif
-                    @if (! empty($crumb['url']))
-                        <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
-                    @else
-                        <span aria-current="page">{{ $crumb['label'] }}</span>
-                    @endif
-                @endforeach
-            </nav>
+        @if (! empty($trail))
+            <x-breadcrumbs :items="$trail" />
         @elseif ($back)
             <a href="{{ $back }}" class="back-link">
                 <x-icon name="chevron-left" :size="12" />

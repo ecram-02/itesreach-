@@ -8,6 +8,7 @@
         :title="$contact->full_name"
         :description="$contact->position ? $contact->position.' · '.$contact->email : $contact->email"
         :breadcrumbs="[
+            ['label' => 'Dashboard', 'url' => route('dashboard')],
             ['label' => 'Contacts', 'url' => route('contacts.index')],
             ['label' => $contact->full_name],
         ]"

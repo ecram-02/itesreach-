@@ -11,6 +11,7 @@
         :title="$campaign->name"
         :description="$campaign->subject"
         :breadcrumbs="[
+            ['label' => 'Dashboard', 'url' => route('dashboard')],
             ['label' => 'Campaigns', 'url' => route('campaigns.index')],
             ['label' => $campaign->name],
         ]"

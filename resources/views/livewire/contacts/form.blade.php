@@ -3,8 +3,18 @@
         eyebrow="Outreach · Contacts"
         :title="$isEditing ? 'Edit contact' : 'New contact'"
         :description="$isEditing ? 'Keep the contact record accurate so merge variables and reporting stay correct.' : 'Add one contact manually. For bulk lists, use CSV import from the contacts page.'"
-        :back="$isEditing ? route('contacts.show', $contact) : route('contacts.index')"
-        :back-label="$isEditing ? 'Back to contact' : 'Back to contacts'"
+        :breadcrumbs="$isEditing
+            ? [
+                ['label' => 'Dashboard', 'url' => route('dashboard')],
+                ['label' => 'Contacts', 'url' => route('contacts.index')],
+                ['label' => $contact->full_name, 'url' => route('contacts.show', $contact)],
+                ['label' => 'Edit contact'],
+            ]
+            : [
+                ['label' => 'Dashboard', 'url' => route('dashboard')],
+                ['label' => 'Contacts', 'url' => route('contacts.index')],
+                ['label' => 'New contact'],
+            ]"
     />
 
     <form wire:submit="save">

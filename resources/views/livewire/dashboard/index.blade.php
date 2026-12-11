@@ -13,6 +13,8 @@
 @endphp
 
 <div>
+    <x-breadcrumbs :items="[['label' => 'Dashboard']]" />
+
     <section class="dashboard-welcome">
         <div class="dashboard-welcome-copy">
             <p class="dashboard-date">{{ now($metrics['timezone'])->format('l, j F Y') }} · {{ $metrics['timezone'] }}</p>
