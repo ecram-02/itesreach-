@@ -93,8 +93,9 @@ The seeder installs four roles:
 
 - **System Administrator** — full access including users, roles, settings, sending
   accounts and audit log. This role cannot be deleted or have permissions removed.
-- **Campaign Manager** — campaigns, templates, contacts and reports.
-- **Outreach Officer** — own campaigns and assigned contacts; no administration pages.
+- **Outreach Manager** — campaigns, templates, contacts, follow-ups, responses and reports.
+- **Outreach Officer** — assigned campaigns and contacts, reply review; no creation or
+  administration rights beyond that scope.
 - **Report Viewer** — read-only access to reports, analytics, contacts and campaigns.
 
 Permissions are granular (`campaigns.*`, `contacts.*`, `reports.*`, `settings.*`,

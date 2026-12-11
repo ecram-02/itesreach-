@@ -577,7 +577,7 @@ img, svg { max-width: 100%; }
     outline: none;
 }
 .filter-select:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px #dbeafe80; }
-.table-wrap { width: 100%; overflow-x: auto; }
+.table-wrap { width: 100%; overflow-x: auto; contain: layout; }
 .table-wrap::-webkit-scrollbar { height: 6px; }
 .table-wrap::-webkit-scrollbar-thumb { background: #d9e2ec; border-radius: 4px; }
 .data-table { width: 100%; min-width: 720px; border-collapse: collapse; text-align: left; font-size: 10.5px; }
