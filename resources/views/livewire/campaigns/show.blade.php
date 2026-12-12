@@ -286,7 +286,7 @@
     </x-panel>
     @endif
 
-    <div class="content-grid campaign-detail-grid">
+    <div class="content-grid campaign-detail-grid section-spaced">
         <div class="stack">
             <x-panel title="Audience" description="Contacts receiving this campaign. Recipients with sent email cannot be removed." flush class="campaign-audience-panel">
                 <x-slot:actions>
