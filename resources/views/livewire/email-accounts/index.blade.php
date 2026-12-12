@@ -200,7 +200,7 @@
                         <span class="onboarding-step-index">3</span>
                         <div>
                             <strong>Connect your identity</strong>
-                            <p>Return to this page and paste your mailbox email and the app password. We test the connection before using it.</p>
+                            <p>Return to this page and paste your mailbox email and the app password. The server addresses are filled in automatically; after saving, test SMTP and IMAP on your sender card.</p>
                             @if ($image = $guideImages->get('connect'))
                                 <a href="{{ $image->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 8px;">
                                     <img src="{{ $image->url() }}" alt="{{ $image->label() }}" style="width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
@@ -248,7 +248,7 @@
                     <input type="email" class="form-control @error('reply_to') is-invalid @enderror" wire:model="reply_to">
                 </x-field>
                 @if (! $canManageServer)
-                    <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="Your mailbox password or app password. Used to send as you and read replies. Leave blank when editing to keep the saved password; re-enter it if you change the sender email.">
+                    <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="Your mailbox password or app password. Your email is the username for both SMTP and IMAP. Leave blank when editing to keep the saved password; re-enter it if you change the sender email.">
                         <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
                     </x-field>
                 @endif
@@ -269,7 +269,13 @@
                     <div>
                         @if ($mailServerReady)
                             <strong>Your own mailbox, centrally connected.</strong>
-                            The server address comes from your administrator. Your password connects only your mailbox, so recipients see your address and replies land in your inbox. If your mail provider requires an app password, use that instead of your normal login password.
+                            The server address comes from your administrator. Your email address is the username for both SMTP and IMAP, and your app password is the password. You do not need to enter server addresses here. Your password connects only your mailbox, so recipients see your address and replies land in your inbox.
+                            @if ($mailDefaults)
+                                <div class="account-status-line" style="margin-top: 8px; gap: 6px 16px;">
+                                    <span><strong>SMTP</strong> {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · {{ strtoupper($mailDefaults['smtp_encryption']) }}</span>
+                                    <span><strong>IMAP</strong> {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }} · {{ strtoupper($mailDefaults['imap_encryption']) }} · {{ $mailDefaults['imap_folder'] }}</span>
+                                </div>
+                            @endif
                         @else
                             <strong>The central server is not configured.</strong>
                             An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this identity can be saved.

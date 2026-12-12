@@ -55,7 +55,7 @@ class MailboxOnboardingTest extends TestCase
             ->set('mailbox_password', 'app-password-secret')
             ->call('save')
             ->assertHasNoErrors()
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('email-accounts.index'));
 
         $this->assertFalse($officer->fresh()->mailbox_setup_required);
         $this->assertDatabaseHas('email_accounts', [
@@ -82,7 +82,9 @@ class MailboxOnboardingTest extends TestCase
             ->call('openWebmailSetup')
             ->assertSet('showWebmailGuide', false)
             ->assertSet('showForm', true)
-            ->assertSet('email', 'officer@itesmw.com');
+            ->assertSet('email', 'officer@itesmw.com')
+            ->assertSee('mail.ites.mw:587')
+            ->assertSee('mail.ites.mw:993');
     }
 
     public function test_administrators_can_upload_and_remove_guide_images(): void

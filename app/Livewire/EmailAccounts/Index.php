@@ -446,8 +446,8 @@ class Index extends Component
                 $this->showForm = false;
                 $this->editing = null;
                 $this->mailbox_password = '';
-                $this->dispatch('notify', type: 'success', message: 'Mailbox connected. Campaigns will send from '.$account->email.'.');
-                $this->redirect(route('dashboard'), navigate: true);
+                $this->dispatch('notify', type: 'success', message: 'Mailbox saved. Test SMTP and IMAP below before sending your first campaign.');
+                $this->redirect(route('email-accounts.index'), navigate: true);
 
                 return;
             }
@@ -591,6 +591,7 @@ class Index extends Component
     public function render()
     {
         $settings = app(ApplicationSettingsService::class);
+        $mailDefaults = $settings->centralServerDefaults();
 
         return view('livewire.email-accounts.index', [
             'accounts' => EmailAccount::query()
@@ -600,7 +601,8 @@ class Index extends Component
                 ->orderByDesc('is_default')
                 ->orderBy('name')
                 ->get(),
-            'mailServerReady' => $settings->centralServerDefaults() !== null,
+            'mailServerReady' => $mailDefaults !== null,
+            'mailDefaults' => $mailDefaults,
             'webmailUrl' => $settings->webmailUrl(),
             'guideImages' => MailboxGuideImage::query()->get()->keyBy('slot'),
             'canManageGuides' => auth()->user()->can('email_accounts.guides'),
