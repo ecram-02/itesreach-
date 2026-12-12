@@ -420,6 +420,78 @@ class OutreachSafetyTest extends TestCase
             ->assertSee('Next scheduled email');
     }
 
+    public function test_dashboard_shows_recent_responses_and_live_analytics(): void
+    {
+        $admin = $this->admin();
+        $contact = Contact::query()->create([
+            'first_name' => 'Amina',
+            'last_name' => 'Banda',
+            'email' => 'amina.dashboard@example.test',
+            'assigned_officer_id' => $admin->id,
+            'status' => Contact::STATUS_CONTACTED,
+        ]);
+
+        [$campaign, $contact, $account, , $member] = $this->campaignContext(owner: $admin, contact: $contact);
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+            'subject' => 'Re: Dashboard test',
+            'body_text' => 'We would like to discuss the proposal this week.',
+            'from_email' => $contact->email,
+            'from_name' => $contact->full_name,
+            'to_email' => $account->email,
+            'received_at' => now()->subMinutes(5),
+            'needs_review' => true,
+            'review_status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Recent responses')
+            ->assertSee('Amina Banda')
+            ->assertSee('Campaign pulse')
+            ->assertSee('Delivery health')
+            ->assertSee('Reply coverage')
+            ->assertSee('Engagement funnel')
+            ->assertSee('We would like to discuss the proposal this week.');
+    }
+
+    public function test_response_link_opens_the_review_modal(): void
+    {
+        $admin = $this->admin();
+        [$campaign, $contact, $account, , $member] = $this->campaignContext(owner: $admin);
+
+        $reply = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+            'subject' => 'Re: Open from dashboard',
+            'body_text' => 'Please open this reply for review.',
+            'from_email' => $contact->email,
+            'to_email' => $account->email,
+            'received_at' => now(),
+            'needs_review' => true,
+            'review_status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('responses.index', ['open' => $reply->id]))
+            ->assertOk()
+            ->assertSee('Review reply')
+            ->assertSee('Please open this reply for review.');
+    }
+
     public function test_tracking_pixel_requires_a_valid_signature(): void
     {
         [$campaign, $contact, $account, , $member] = $this->campaignContext();

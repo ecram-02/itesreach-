@@ -1,37 +1,35 @@
 @php
     $stats = $metrics['stats'];
+    $analytics = $metrics['analytics'];
     $firstName = str(auth()->user()->name)->explode(' ')->first();
-    $activityIcons = [
-        'email_sent' => ['send', 'blue'],
-        'follow_up_sent' => ['repeat', 'purple'],
-        'response_received' => ['reply', 'teal'],
-        'bounce_detected' => ['alert-triangle', 'red'],
-        'unsubscribe' => ['shield', 'muted'],
-        'manual_action' => ['edit', 'navy'],
-        'note' => ['file', 'muted'],
-    ];
+    $segmentsTotal = fn (array $segments): int => (int) array_sum(array_column($segments, 'value'));
+    $percentage = fn (int $value, int $total): int => $total > 0 ? (int) round(($value / $total) * 100) : 0;
+    $introSummary = [];
+    if ($stats['active_campaigns'] > 0) {
+        $introSummary[] = $stats['active_campaigns'].' active '.Str::plural('campaign', $stats['active_campaigns']);
+    }
+    if ($stats['due_follow_ups'] > 0) {
+        $introSummary[] = $stats['due_follow_ups'].' '.Str::plural('repeat email', $stats['due_follow_ups']).' due';
+    }
 @endphp
 
 <div>
     <x-breadcrumbs :items="[['label' => 'Dashboard']]" />
 
-    <section class="dashboard-welcome">
-        <div class="dashboard-welcome-copy">
+    <section class="dashboard-intro">
+        <div class="dashboard-intro-copy">
             <p class="dashboard-date">{{ now($metrics['timezone'])->format('l, j F Y') }} · {{ $metrics['timezone'] }}</p>
-            <h1>{{ $greeting }}, {{ $firstName }}.</h1>
-            <p>
-                @if ($stats['active_campaigns'] > 0 || $stats['due_follow_ups'] > 0)
-                    You have {{ $stats['active_campaigns'] }} active {{ Str::plural('campaign', $stats['active_campaigns']) }}
-                    and {{ $stats['due_follow_ups'] }} {{ Str::plural('repeat email', $stats['due_follow_ups']) }} due.
-                    Here is how outreach is moving over the last 30 days.
-                @else
-                    Your outreach workspace is ready. Create a campaign or add contacts to begin tracking meaningful conversations.
+            <h1>Overview</h1>
+            <p class="dashboard-subtitle">
+                {{ $greeting }}, {{ $firstName }}. Here is what is happening across your outreach over the last 30 days.
+                @if ($introSummary !== [])
+                    You have {{ implode(' and ', $introSummary) }}.
                 @endif
             </p>
         </div>
-        <div class="dashboard-welcome-actions">
+        <div class="dashboard-intro-actions">
             @can('campaigns.create')
-                <a href="{{ route('campaigns.create') }}" class="button button-primary">
+                <a href="{{ route('campaigns.create') }}" class="button button-primary dashboard-primary">
                     <x-icon name="plus" :size="14" />
                     New campaign
                 </a>
@@ -45,7 +43,7 @@
         </div>
     </section>
 
-    <div class="stat-grid">
+    <div class="stat-grid dashboard-stat-grid">
         <x-stat-card
             label="Active campaigns"
             :value="number_format($stats['active_campaigns'])"
@@ -59,7 +57,7 @@
             :value="number_format($stats['reached'])"
             icon="users"
             tone="teal"
-            :caption="'of '.number_format($stats['total_contacts']).' contacts in your workspace'"
+            :caption="'of '.number_format($stats['total_contacts']).' '.Str::plural('contact', $stats['total_contacts']).' in your workspace'"
             :href="route('contacts.index')"
         />
         <x-stat-card
@@ -87,7 +85,7 @@
             flush
         >
             <x-slot:actions>
-                <span class="badge badge-blue">{{ $stats['response_rate'] }}% reply rate</span>
+                <span class="period-label">{{ $stats['response_rate'] }}% reply rate</span>
             </x-slot:actions>
 
             @if (array_sum($metrics['chart']['sent']) === 0 && array_sum($metrics['chart']['replies']) === 0)
@@ -98,6 +96,185 @@
                 />
             @else
                 <x-chart id="dashboard-activity-chart" :options="$chartOptions" :height="258" />
+            @endif
+        </x-panel>
+
+        <livewire:dashboard.response-pulse />
+    </div>
+
+    <div class="dashboard-analytics-grid">
+        <x-panel title="Campaign pulse" description="Your campaigns by current stage." class="analytics-panel">
+            <x-slot:actions>
+                <span class="period-label">Current</span>
+            </x-slot:actions>
+
+            @php $statusTotal = $segmentsTotal($analytics['campaign_status']); @endphp
+            <div class="donut-chart">
+                @if ($statusTotal > 0)
+                    <x-chart id="dashboard-status-chart" :options="$statusChart" :height="188" class="chart-host-donut" />
+                @else
+                    <div class="donut-empty-ring"></div>
+                @endif
+                <div class="donut-center">
+                    <strong>{{ number_format($statusTotal) }}</strong>
+                    <span>Campaigns</span>
+                </div>
+            </div>
+            <ul class="donut-legend">
+                @foreach ($analytics['campaign_status'] as $segment)
+                    <li>
+                        <i class="donut-dot" style="--dot: {{ $segment['color'] }}"></i>
+                        <span>{{ $segment['label'] }}</span>
+                        <strong>{{ number_format($segment['value']) }}</strong>
+                        <small>{{ $percentage($segment['value'], $statusTotal) }}%</small>
+                    </li>
+                @endforeach
+            </ul>
+        </x-panel>
+
+        <x-panel title="Delivery health" description="Delivery outcomes for the last 30 days." class="analytics-panel">
+            <x-slot:actions>
+                <span class="period-label">30 days</span>
+            </x-slot:actions>
+
+            @php $deliveryTotal = $segmentsTotal($analytics['delivery']); @endphp
+            <div class="donut-chart">
+                @if ($deliveryTotal > 0)
+                    <x-chart id="dashboard-delivery-chart" :options="$deliveryChart" :height="188" class="chart-host-donut" />
+                @else
+                    <div class="donut-empty-ring"></div>
+                @endif
+                <div class="donut-center">
+                    <strong>{{ number_format($deliveryTotal) }}</strong>
+                    <span>Messages</span>
+                </div>
+            </div>
+            <ul class="donut-legend">
+                @foreach ($analytics['delivery'] as $segment)
+                    <li>
+                        <i class="donut-dot" style="--dot: {{ $segment['color'] }}"></i>
+                        <span>{{ $segment['label'] }}</span>
+                        <strong>{{ number_format($segment['value']) }}</strong>
+                        <small>{{ $percentage($segment['value'], $deliveryTotal) }}%</small>
+                    </li>
+                @endforeach
+            </ul>
+        </x-panel>
+
+        <x-panel title="Reply coverage" description="Who has answered among the contacts you reached." class="analytics-panel">
+            <x-slot:actions>
+                <span class="period-label">30 days</span>
+            </x-slot:actions>
+
+            @php $replyTotal = $segmentsTotal($analytics['reply_coverage']); @endphp
+            <div class="donut-chart">
+                @if ($replyTotal > 0)
+                    <x-chart id="dashboard-reply-chart" :options="$replyChart" :height="188" class="chart-host-donut" />
+                @else
+                    <div class="donut-empty-ring"></div>
+                @endif
+                <div class="donut-center">
+                    <strong>{{ number_format($replyTotal) }}</strong>
+                    <span>Contacts</span>
+                </div>
+            </div>
+            <ul class="donut-legend">
+                @foreach ($analytics['reply_coverage'] as $segment)
+                    <li>
+                        <i class="donut-dot" style="--dot: {{ $segment['color'] }}"></i>
+                        <span>{{ $segment['label'] }}</span>
+                        <strong>{{ number_format($segment['value']) }}</strong>
+                        <small>{{ $percentage($segment['value'], $replyTotal) }}%</small>
+                    </li>
+                @endforeach
+            </ul>
+        </x-panel>
+
+        <x-panel title="Engagement funnel" description="How far contacts move from delivery to reply." class="analytics-panel">
+            <x-slot:actions>
+                <span class="period-label">30 days</span>
+            </x-slot:actions>
+
+            @if ($segmentsTotal($analytics['engagement']) > 0)
+                <x-chart id="dashboard-engagement-chart" :options="$engagementChart" :height="210" class="chart-host-donut" />
+            @else
+                <x-empty-state compact icon="activity" title="No engagement yet" description="Opens, clicks and replies will appear here as your campaigns run." />
+            @endif
+
+            <div class="engagement-rate-row">
+                <div class="engagement-rate">
+                    <span>Open rate</span>
+                    <strong>{{ $analytics['rates']['open'] }}%</strong>
+                </div>
+                <div class="engagement-rate">
+                    <span>Click rate</span>
+                    <strong>{{ $analytics['rates']['click'] }}%</strong>
+                </div>
+                <div class="engagement-rate">
+                    <span>Reply rate</span>
+                    <strong>{{ $analytics['rates']['reply'] }}%</strong>
+                </div>
+            </div>
+        </x-panel>
+    </div>
+
+    <div class="content-grid section-spaced">
+        <x-panel title="Recent campaigns" description="The campaigns your team has worked on most recently." flush>
+            <x-slot:actions>
+                <a href="{{ route('campaigns.index') }}" class="button button-secondary button-small">All campaigns</a>
+            </x-slot:actions>
+
+            @if ($metrics['recentCampaigns']->isEmpty())
+                <x-empty-state
+                    icon="campaigns"
+                    title="No campaigns yet"
+                    description="Create your first campaign to start reaching people with a clear, measurable message."
+                >
+                    @can('campaigns.create')
+                        <a href="{{ route('campaigns.create') }}" class="button button-primary button-small">
+                            <x-icon name="plus" :size="13" />
+                            Create a campaign
+                        </a>
+                    @endcan
+                </x-empty-state>
+            @else
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Campaign</th>
+                                <th>Status</th>
+                                <th>Progress</th>
+                                <th class="numeric">Replies</th>
+                                <th>Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($metrics['recentCampaigns'] as $campaign)
+                                <tr wire:key="recent-campaign-{{ $campaign->id }}">
+                                    <td>
+                                        <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
+                                        <small>{{ $campaign->owner?->name ?? 'Unassigned owner' }}</small>
+                                    </td>
+                                    <td>
+                                        <x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" />
+                                    </td>
+                                    <td>
+                                        <span class="mobile-label">Progress</span>
+                                        <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
+                                        <small>{{ number_format($campaign->sent_count) }} of {{ number_format(max($campaign->total_recipients, $campaign->recipients_count)) }} sent</small>
+                                    </td>
+                                    <td class="numeric">
+                                        <span class="mobile-label">Replies</span>
+                                        <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
+                                        <small>{{ $campaign->responseRate() }}%</small>
+                                    </td>
+                                    <td class="numeric">{{ $campaign->updated_at?->diffForHumans(short: true) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
         </x-panel>
 
@@ -168,94 +345,5 @@
                 @endif
             </x-panel>
         </div>
-    </div>
-
-    <div class="content-grid section-spaced">
-        <x-panel title="Recent campaigns" description="The campaigns your team has worked on most recently." flush>
-            <x-slot:actions>
-                <a href="{{ route('campaigns.index') }}" class="button button-secondary button-small">All campaigns</a>
-            </x-slot:actions>
-
-            @if ($metrics['recentCampaigns']->isEmpty())
-                <x-empty-state
-                    icon="campaigns"
-                    title="No campaigns yet"
-                    description="Create your first campaign to start reaching people with a clear, measurable message."
-                >
-                    @can('campaigns.create')
-                        <a href="{{ route('campaigns.create') }}" class="button button-primary button-small">
-                            <x-icon name="plus" :size="13" />
-                            Create a campaign
-                        </a>
-                    @endcan
-                </x-empty-state>
-            @else
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Campaign</th>
-                                <th>Status</th>
-                                <th>Progress</th>
-                                <th class="numeric">Replies</th>
-                                <th>Updated</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($metrics['recentCampaigns'] as $campaign)
-                                <tr wire:key="recent-campaign-{{ $campaign->id }}">
-                                    <td>
-                                        <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
-                                        <small>{{ $campaign->owner?->name ?? 'Unassigned owner' }}</small>
-                                    </td>
-                                    <td>
-                                        <x-status-pill :tone="$campaign->statusTone()" :label="$campaign->statusLabel()" />
-                                    </td>
-                                    <td>
-                                        <span class="mobile-label">Progress</span>
-                                        <div class="progress"><span style="width: {{ $campaign->progressPercentage() }}%"></span></div>
-                                        <small>{{ number_format($campaign->sent_count) }} of {{ number_format(max($campaign->total_recipients, $campaign->recipients_count)) }} sent</small>
-                                    </td>
-                                    <td class="numeric">
-                                        <span class="mobile-label">Replies</span>
-                                        <span class="text-strong">{{ number_format($campaign->responded_count) }}</span>
-                                        <small>{{ $campaign->responseRate() }}%</small>
-                                    </td>
-                                    <td class="numeric">{{ $campaign->updated_at?->diffForHumans(short: true) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </x-panel>
-
-        <x-panel title="Recent activity" description="What has happened across your outreach." flush>
-            <x-slot:actions>
-                <x-icon name="activity" :size="15" style="color:#94a3b8;" />
-            </x-slot:actions>
-
-            @if ($metrics['recentActivity']->isEmpty())
-                <x-empty-state compact icon="activity" title="No activity recorded" description="Sends, replies and repeat emails will be listed here as they happen." />
-            @else
-                <div class="activity-list">
-                    @foreach ($metrics['recentActivity'] as $activity)
-                        @php
-                            [$icon, $tone] = $activityIcons[$activity->type] ?? ['activity', 'navy'];
-                        @endphp
-                        <div class="activity-row" wire:key="activity-{{ $activity->id }}">
-                            <span class="stat-icon stat-icon-{{ $tone }}" style="width:29px;height:29px;flex-basis:29px;border-radius:7px;">
-                                <x-icon :name="$icon" :size="13" />
-                            </span>
-                            <div class="activity-copy">
-                                <strong>{{ $activity->contact?->full_name ?? $activity->campaign?->name ?? 'System activity' }}</strong>
-                                <p>{{ $activity->description }}</p>
-                                <small>{{ $activity->created_at?->diffForHumans(short: true) }} · {{ $activity->actor?->name ?? 'Automation' }}</small>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-        </x-panel>
     </div>
 </div>

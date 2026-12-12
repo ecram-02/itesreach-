@@ -27,6 +27,9 @@ class Index extends Component
     #[Url(except: '')]
     public string $filter = '';
 
+    #[Url]
+    public ?int $open = null;
+
     public bool $showReview = false;
 
     public ?int $reviewingId = null;
@@ -38,6 +41,10 @@ class Index extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()->can('responses.view'), 403);
+
+        if ($this->open) {
+            $this->openReview($this->open);
+        }
     }
 
     public function updated(string $property): void
@@ -64,6 +71,7 @@ class Index extends Component
         $this->reviewingId = null;
         $this->matchCampaignId = null;
         $this->reviewNotes = '';
+        $this->open = null;
         $this->resetValidation();
     }
 

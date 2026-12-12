@@ -73,6 +73,182 @@ const ITESReach = {
 
 window.ITESReach = ITESReach;
 
+const RESPONSE_LIVE_WINDOW = 3 * 60 * 1000;
+const RESPONSE_REMINDER_AFTER = 3 * 60 * 1000;
+const RESPONSE_LIVE_DURATION = 9000;
+const RESPONSE_REMINDER_DURATION = 6000;
+
+const readResponseState = (key) => {
+    try {
+        return JSON.parse(window.localStorage.getItem(key) || '{}') || {};
+    } catch (error) {
+        return {};
+    }
+};
+
+window.responsePulse = (userId, initialCount = 0) => ({
+    active: 0,
+    count: initialCount,
+    paused: false,
+    carouselTimer: null,
+    popup: null,
+    queue: [],
+    popupTimer: null,
+    reminderTimers: [],
+    storageKey: `ites-reach:response-pulse:${userId}`,
+    state: { live: [], reminded: [], opened: [] },
+
+    init() {
+        this.state = { live: [], reminded: [], opened: [], ...readResponseState(this.storageKey) };
+        this.startCarousel();
+    },
+
+    startCarousel() {
+        this.stopCarousel();
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (this.count > 1) {
+            this.carouselTimer = window.setInterval(() => {
+                if (! this.paused) this.next();
+            }, 5200);
+        }
+    },
+
+    stopCarousel() {
+        if (this.carouselTimer) window.clearInterval(this.carouselTimer);
+        this.carouselTimer = null;
+    },
+
+    next() {
+        if (! this.count) return;
+        this.active = (this.active + 1) % this.count;
+    },
+
+    previous() {
+        if (! this.count) return;
+        this.active = (this.active - 1 + this.count) % this.count;
+    },
+
+    go(index) {
+        if (! this.count) return;
+        this.active = index % this.count;
+        this.startCarousel();
+    },
+
+    saveState() {
+        try {
+            window.localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+        } catch (error) {
+            // Storage can be unavailable in private windows; popups still work for this visit.
+        }
+    },
+
+    has(list, id) {
+        return (this.state[list] || []).includes(id);
+    },
+
+    mark(list, id) {
+        this.state[list] = [...new Set([...(this.state[list] || []), id])];
+        this.saveState();
+    },
+
+    scan(items) {
+        if (! Array.isArray(items)) return;
+
+        this.count = items.length;
+        if (this.active >= this.count) this.active = 0;
+        this.startCarousel();
+
+        this.reminderTimers.forEach((timer) => window.clearTimeout(timer));
+        this.reminderTimers = [];
+
+        const pendingIds = new Set(items.filter((item) => item.needs_review).map((item) => item.id));
+        this.queue = this.queue.filter((entry) => entry.type !== 'reminder' || pendingIds.has(entry.id));
+
+        if (this.popup?.type === 'reminder' && ! pendingIds.has(this.popup.id)) {
+            this.dismiss(false);
+        }
+
+        const now = Date.now();
+
+        items.forEach((item) => {
+            const received = Date.parse(item.received_at || '');
+            const age = Number.isFinite(received) ? now - received : RESPONSE_LIVE_WINDOW;
+            const isFresh = age >= 0 && age <= RESPONSE_LIVE_WINDOW;
+            const liveSeen = this.has('live', item.id);
+            const reminderSeen = this.has('reminded', item.id);
+            const opened = this.has('opened', item.id);
+
+            if (! liveSeen) {
+                this.mark('live', item.id);
+                if (isFresh) this.enqueue({ ...item, type: 'live' });
+            }
+
+            if (item.needs_review && ! opened && ! reminderSeen) {
+                const dueIn = Number.isFinite(received)
+                    ? received + RESPONSE_REMINDER_AFTER - now
+                    : 1200;
+                const delay = Math.max(1200, dueIn);
+
+                const timer = window.setTimeout(() => {
+                    this.mark('reminded', item.id);
+                    if (! this.has('opened', item.id)) this.enqueue({ ...item, type: 'reminder' });
+                }, Math.min(delay, 2147483000));
+
+                this.reminderTimers.push(timer);
+            }
+        });
+    },
+
+    enqueue(item) {
+        if (! item || ! item.id) return;
+
+        if (this.popup && this.popup.id === item.id && this.popup.type === item.type) return;
+        if (this.queue.some((entry) => entry.id === item.id && entry.type === item.type)) return;
+
+        this.queue.push(item);
+
+        if (! this.popup) this.showNext();
+    },
+
+    showNext() {
+        this.clearPopupTimer();
+
+        if (! this.queue.length) {
+            this.popup = null;
+            return;
+        }
+
+        this.popup = this.queue.shift();
+        const duration = this.popup.type === 'reminder' ? RESPONSE_REMINDER_DURATION : RESPONSE_LIVE_DURATION;
+        this.popupTimer = window.setTimeout(() => this.dismiss(false), duration);
+    },
+
+    dismiss(markOpened = false) {
+        if (markOpened && this.popup) this.mark('opened', this.popup.id);
+        this.clearPopupTimer();
+        this.popup = null;
+        window.setTimeout(() => this.showNext(), 260);
+    },
+
+    markResponseOpened(id) {
+        this.mark('opened', id);
+        this.queue = this.queue.filter((entry) => entry.id !== id);
+        if (this.popup?.id === id) this.dismiss(false);
+    },
+
+    clearPopupTimer() {
+        if (this.popupTimer) window.clearTimeout(this.popupTimer);
+        this.popupTimer = null;
+    },
+
+    destroy() {
+        this.stopCarousel();
+        this.clearPopupTimer();
+        this.reminderTimers.forEach((timer) => window.clearTimeout(timer));
+        this.reminderTimers = [];
+    },
+});
+
 const MOBILE_QUERY = '(max-width: 760px)';
 
 const normalizeDataTable = (table) => {
