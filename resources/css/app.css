@@ -936,6 +936,11 @@ img, svg { max-width: 100%; }
 .dashboard-analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 .analytics-panel { min-width: 0; }
 .analytics-panel .panel-body { padding: 4px 18px 14px; }
+.analytics-detail-grid { align-items: stretch; }
+.analytics-detail-grid > .panel { display: flex; flex-direction: column; }
+.analytics-detail-grid > .panel > .empty-state { flex: 1 1 auto; }
+.analytics-chart-shell { position: relative; flex: 1 1 0; min-height: 300px; }
+.analytics-chart { position: absolute; inset: 0; min-height: 0; padding: 6px 10px; }
 .donut-chart { position: relative; min-height: 188px; }
 .chart-host-donut { min-height: 188px; padding: 0 8px; }
 .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }

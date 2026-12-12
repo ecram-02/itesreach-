@@ -27,7 +27,7 @@
         <x-stat-card label="Deliverability issues" :value="number_format($stats['bounced'] + $stats['failed'])" icon="alert-triangle" tone="red" :caption="number_format($stats['bounced']).' bounced · '.number_format($stats['failed']).' failed'" />
     </div>
 
-    <div class="content-grid">
+    <div class="content-grid analytics-detail-grid">
         <x-panel title="Sending and replies" description="Daily totals for the selected period." flush>
             <x-slot:actions>
                 <span class="badge badge-blue">{{ number_format($stats['sent']) }} sent</span>
@@ -37,13 +37,15 @@
             @if (! $hasActivity)
                 <x-empty-state icon="chart" title="No activity in this period" description="Launch a campaign or widen the date range to see sending and response trends." />
             @else
-                <div
-                    wire:key="analytics-chart-{{ $days }}"
-                    id="analytics-chart-{{ $days }}"
-                    x-data
-                    x-init="$nextTick(() => window.ITESReach.render($el, {{ Illuminate\Support\Js::from($chartOptions) }}))"
-                    style="min-height: 300px; padding: 6px 10px 6px;"
-                ></div>
+                <div class="analytics-chart-shell">
+                    <div
+                        wire:key="analytics-chart-{{ $days }}"
+                        id="analytics-chart-{{ $days }}"
+                        class="analytics-chart"
+                        x-data
+                        x-init="$nextTick(() => window.ITESReach.render($el, {{ Illuminate\Support\Js::from($chartOptions) }}))"
+                    ></div>
+                </div>
             @endif
         </x-panel>
 

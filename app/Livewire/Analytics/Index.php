@@ -84,7 +84,7 @@ class Index extends Component
         $unsubscribed = Contact::query()->whereBetween('unsubscribed_at', [$startUtc, $endUtc])->count();
 
         $chartOptions = [
-            'chart' => ['type' => 'bar', 'height' => 280, 'stacked' => false],
+            'chart' => ['type' => 'bar', 'height' => '100%', 'stacked' => false],
             'series' => [
                 ['name' => 'Emails sent', 'data' => $sentSeries],
                 ['name' => 'Replies received', 'data' => $replySeries],
