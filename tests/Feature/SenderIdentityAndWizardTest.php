@@ -124,6 +124,53 @@ class SenderIdentityAndWizardTest extends TestCase
         $this->assertTrue(EmailAccount::query()->availableTo($admin)->pluck('id')->contains($another->id));
     }
 
+    public function test_account_management_does_not_unlock_other_peoples_mailboxes_for_sending(): void
+    {
+        $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $officer->givePermissionTo('email_accounts.manage');
+
+        $other = $this->userWithRole(RoleCatalogue::REPORT_VIEWER);
+        $another = $this->sharedAccount($other);
+        $unassigned = $this->sharedAccount();
+
+        $visible = EmailAccount::query()->availableTo($officer)->pluck('id');
+
+        $this->assertTrue($officer->can('email_accounts.manage'));
+        $this->assertFalse($visible->contains($another->id));
+        $this->assertFalse($visible->contains($unassigned->id));
+    }
+
+    public function test_wizard_prefers_the_administrators_own_mailbox_over_a_default_shared_account(): void
+    {
+        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+        $own = $this->sharedAccount($admin);
+        $shared = $this->sharedAccount();
+        $shared->update(['is_default' => true]);
+
+        Livewire::actingAs($admin)
+            ->test(CampaignForm::class)
+            ->assertSet('email_account_id', $own->id)
+            ->assertSet('sender_channel', 'personal');
+    }
+
+    public function test_wizard_explains_when_a_colleague_has_no_mailbox_connected(): void
+    {
+        $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $this->sharedAccount();
+
+        Livewire::actingAs($officer)
+            ->test(CampaignForm::class)
+            ->assertSet('email_account_id', null)
+            ->assertSee('No sending channel is available.')
+            ->assertSee('No mailbox is connected yet.')
+            ->set('name', 'No mailbox campaign')
+            ->set('subject', 'Cannot send yet')
+            ->set('body_html', '<p>Cannot send yet.</p>')
+            ->call('nextStep')
+            ->assertHasErrors('email_account_id')
+            ->assertSet('step', 1);
+    }
+
     public function test_a_team_member_cannot_edit_another_users_sender_identity(): void
     {
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);

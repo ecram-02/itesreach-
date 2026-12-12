@@ -12,6 +12,7 @@ use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\CampaignSendingService;
 use App\Support\EmailBody;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -119,18 +120,18 @@ class Form extends Component
         $this->sending_window_end = (string) $settings->get('sending.window_end', '17:00');
         $this->max_follow_ups = $settings->integer('followups.global_max', 3);
 
-        $this->email_account_id = EmailAccount::query()
+        $accounts = EmailAccount::query()
             ->availableTo($user)
             ->where('is_active', true)
             ->orderByDesc('is_default')
-            ->orderBy('is_central')
             ->orderBy('name')
-            ->value('id');
+            ->get();
 
-        $selectedAccount = $this->email_account_id
-            ? EmailAccount::query()->find($this->email_account_id)
-            : null;
+        $selectedAccount = $accounts->firstWhere('user_id', $user->id)
+            ?? $accounts->firstWhere('is_central', true)
+            ?? $accounts->first();
 
+        $this->email_account_id = $selectedAccount?->id;
         $this->sender_channel = $selectedAccount?->is_central ? 'central' : 'personal';
 
         $this->follow_up_rule_id = FollowUpRule::query()
@@ -200,7 +201,8 @@ class Form extends Component
         $current = $accounts->firstWhere('id', $this->email_account_id);
 
         if ($current === null || $current->is_central) {
-            $this->email_account_id = $accounts->firstWhere('is_central', false)?->id;
+            $this->email_account_id = $accounts->firstWhere('user_id', auth()->id())?->id
+                ?? $accounts->firstWhere('is_central', false)?->id;
         }
     }
 
@@ -274,7 +276,7 @@ class Form extends Component
     }
 
     /**
-     * @return array{0: Campaign, 1: \Illuminate\Support\Collection<int, Contact>}
+     * @return array{0: Campaign, 1: Collection<int, Contact>}
      */
     private function storeCampaign(): array
     {
@@ -373,6 +375,7 @@ class Form extends Component
             'daily_limit_override' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ], [
             'sending_window_end.after' => 'The sending window must end after it starts.',
+            'email_account_id.required' => 'Connect a sending mailbox before creating a campaign.',
         ]);
 
         if ($this->follow_up_enabled && ! $validated['follow_up_rule_id']) {

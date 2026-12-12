@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Access\RoleCatalogue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -102,7 +103,7 @@ class EmailAccount extends Model
      */
     public function scopeAvailableTo(Builder $query, User $user): Builder
     {
-        if ($user->can('email_accounts.manage')) {
+        if ($user->hasRole(RoleCatalogue::SYSTEM_ADMINISTRATOR)) {
             return $query;
         }
 

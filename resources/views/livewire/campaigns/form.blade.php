@@ -157,6 +157,8 @@
                                         @error('email_account_id') <p class="field-error">{{ $message }}</p> @enderror
                                     @endif
                                 @endif
+                            @elseif ($accounts->isEmpty())
+                                <p class="muted-small" style="margin: 0;">No mailbox is connected yet. Add your sender identity to choose where this campaign is sent from.</p>
                             @else
                                 <x-field label="Sender identity" name="email_account_id" required hint="Campaign email is sent from this mailbox, and replies are read from the same inbox.">
                                     <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
