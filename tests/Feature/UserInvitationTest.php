@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Users\Index as UsersIndex;
 use App\Mail\ColleagueInvite;
@@ -156,7 +155,7 @@ class UserInvitationTest extends TestCase
         $this->assertSame('invite@itesmw.com', $messageId);
     }
 
-    public function test_invited_colleague_sets_password_and_can_sign_in(): void
+    public function test_invited_colleague_sets_password_and_is_taken_to_mailbox_setup(): void
     {
         Mail::fake();
 
@@ -188,30 +187,23 @@ class UserInvitationTest extends TestCase
             ->set('password_confirmation', 'NewPassword123')
             ->call('resetPassword')
             ->assertHasNoErrors()
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('email-accounts.index', ['onboarding' => 1]));
 
         $user = User::query()->where('email', 'invited@example.test')->firstOrFail();
 
         $this->assertTrue(Hash::check('NewPassword123', $user->password));
         $this->assertNotNull($user->fresh()->latestInvitation->accepted_at);
+        $this->assertTrue($user->mailbox_setup_required);
+        $this->assertAuthenticatedAs($user);
         $this->assertDatabaseHas('audit_logs', ['event' => 'auth.password_set']);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.login']);
 
         Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
             ->assertSet('invitationMissing', true)
             ->assertHasErrors('email');
 
-        Livewire::test(Login::class)
-            ->set('email', 'invited@example.test')
-            ->set('password', 'NewPassword123')
-            ->call('authenticate')
-            ->assertRedirect(route('dashboard'));
-
-        auth()->logout();
-
-        $this->withSession(['status' => 'Your password has been set. You can now sign in.'])
-            ->get(route('login'))
-            ->assertOk()
-            ->assertSee('Your password has been set. You can now sign in.');
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('email-accounts.index', ['onboarding' => 1]));
     }
 
     public function test_invitation_expires_after_the_configured_minutes(): void

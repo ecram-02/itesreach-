@@ -4,7 +4,6 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\UnsubscribeController;
-use App\Models\Campaign;
 use App\Livewire\Analytics;
 use App\Livewire\Audit;
 use App\Livewire\Auth\ForgotPassword;
@@ -23,6 +22,7 @@ use App\Livewire\Settings;
 use App\Livewire\Suppressions;
 use App\Livewire\Templates;
 use App\Livewire\Users;
+use App\Models\Campaign;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -49,7 +49,7 @@ Route::get('/t/click/{message:tracking_token}', [TrackingController::class, 'cli
     ->middleware('signed')
     ->name('tracking.click');
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'mailbox'])->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/profile', Profile::class)->name('profile.edit');
 

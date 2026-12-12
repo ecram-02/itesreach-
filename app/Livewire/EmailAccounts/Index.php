@@ -3,19 +3,25 @@
 namespace App\Livewire\EmailAccounts;
 
 use App\Models\EmailAccount;
+use App\Models\MailboxGuideImage;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\ImapSyncService;
 use App\Services\SmtpMailer;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.app')]
 #[Title('Sending accounts')]
 class Index extends Component
 {
+    use WithFileUploads;
+
     public bool $showForm = false;
 
     public ?EmailAccount $editing = null;
@@ -68,12 +74,23 @@ class Index extends Component
 
     public bool $showWebmailGuide = false;
 
+    public bool $showGuideImages = false;
+
+    /** @var array<string, mixed> */
+    public array $guideUploads = [];
+
     public bool $canManageServer = false;
 
     public function mount(): void
     {
         $this->authorize('viewAny', EmailAccount::class);
         $this->canManageServer = auth()->user()->can('email_accounts.manage');
+
+        if (! $this->canManageServer
+            && (request()->boolean('onboarding') || auth()->user()->mailbox_setup_required)
+            && auth()->user()->can('create', EmailAccount::class)) {
+            $this->openCreate();
+        }
     }
 
     public function openCreate(): void
@@ -157,6 +174,75 @@ class Index extends Component
         $this->resetValidation();
     }
 
+    public function openGuideImages(): void
+    {
+        abort_unless(auth()->user()->can('email_accounts.guides'), 403);
+
+        $this->reset('guideUploads');
+        $this->resetValidation();
+        $this->showGuideImages = true;
+    }
+
+    public function closeGuideImages(): void
+    {
+        $this->showGuideImages = false;
+        $this->reset('guideUploads');
+        $this->resetValidation();
+    }
+
+    public function uploadGuide(string $slot): void
+    {
+        abort_unless(auth()->user()->can('email_accounts.guides'), 403);
+        abort_unless(array_key_exists($slot, MailboxGuideImage::SLOTS), 404);
+
+        $this->validate([
+            'guideUploads.'.$slot => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [
+            'guideUploads.'.$slot.'.required' => 'Choose an image to upload.',
+            'guideUploads.'.$slot.'.image' => 'Upload a PNG, JPG or WebP image.',
+            'guideUploads.'.$slot.'.mimes' => 'Upload a PNG, JPG or WebP image.',
+            'guideUploads.'.$slot.'.max' => 'The image must be 4 MB or smaller.',
+        ]);
+
+        $upload = $this->guideUploads[$slot];
+        $path = $upload->store('mailbox-guides', 'public');
+
+        $image = MailboxGuideImage::query()->firstOrNew(['slot' => $slot]);
+
+        if ($image->exists && $image->path !== $path) {
+            Storage::disk('public')->delete($image->path);
+        }
+
+        $image->fill([
+            'path' => $path,
+            'original_name' => $upload->getClientOriginalName(),
+            'uploaded_by_id' => auth()->id(),
+        ])->save();
+
+        unset($this->guideUploads[$slot]);
+
+        app(AuditLogger::class)->log('mailbox_guide.uploaded', $image, newValues: ['slot' => $slot]);
+
+        $this->dispatch('notify', type: 'success', message: 'Guide image updated. Colleagues will see it on their setup screen.');
+    }
+
+    public function removeGuide(string $slot): void
+    {
+        abort_unless(auth()->user()->can('email_accounts.guides'), 403);
+
+        $image = MailboxGuideImage::query()->where('slot', $slot)->first();
+
+        if ($image === null) {
+            return;
+        }
+
+        Storage::disk('public')->delete($image->path);
+        app(AuditLogger::class)->log('mailbox_guide.removed', $image, ['slot' => $slot]);
+        $image->delete();
+
+        $this->dispatch('notify', type: 'success', message: 'Guide image removed.');
+    }
+
     public function save(): void
     {
         $this->authorize($this->editing ? 'update' : 'create', $this->editing ?? EmailAccount::class);
@@ -175,19 +261,19 @@ class Index extends Component
         $passwordRequired = $this->editing === null ? 'required' : 'nullable';
 
         $validated = $this->validate([
-            'user_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')],
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', \Illuminate\Validation\Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
+            'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
             'from_name' => ['required', 'string', 'max:120'],
             'reply_to' => ['nullable', 'email', 'max:190'],
             'smtp_host' => ['required', 'string', 'max:190'],
             'smtp_port' => ['required', 'integer', 'min:1', 'max:65535'],
-            'smtp_encryption' => ['required', \Illuminate\Validation\Rule::in(['tls', 'ssl', 'none'])],
+            'smtp_encryption' => ['required', Rule::in(['tls', 'ssl', 'none'])],
             'smtp_username' => ['required', 'string', 'max:190'],
             'smtp_password' => [$passwordRequired, 'string', 'max:500'],
             'imap_host' => ['required', 'string', 'max:190'],
             'imap_port' => ['required', 'integer', 'min:1', 'max:65535'],
-            'imap_encryption' => ['required', \Illuminate\Validation\Rule::in(['tls', 'ssl', 'none'])],
+            'imap_encryption' => ['required', Rule::in(['tls', 'ssl', 'none'])],
             'imap_username' => ['required', 'string', 'max:190'],
             'imap_password' => [$passwordRequired, 'string', 'max:500'],
             'imap_folder' => ['required', 'string', 'max:120'],
@@ -274,7 +360,7 @@ class Index extends Component
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', \Illuminate\Validation\Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
+            'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
             'from_name' => ['required', 'string', 'max:120'],
             'reply_to' => ['nullable', 'email', 'max:190'],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
@@ -335,6 +421,19 @@ class Index extends Component
                 'user_id' => $account->user_id,
                 'credential_source' => $account->credential_source,
             ]);
+
+            if (auth()->user()->mailbox_setup_required) {
+                auth()->user()->forceFill(['mailbox_setup_required' => false])->save();
+
+                $this->showForm = false;
+                $this->editing = null;
+                $this->mailbox_password = '';
+                $this->dispatch('notify', type: 'success', message: 'Mailbox connected. Campaigns will send from '.$account->email.'.');
+                $this->redirect(route('dashboard'), navigate: true);
+
+                return;
+            }
+
             $message = 'Sender identity created. Email will be sent from '.$account->email.'. Test SMTP and IMAP before using it in a campaign.';
         }
 
@@ -401,7 +500,7 @@ class Index extends Component
         $account = EmailAccount::query()->findOrFail($accountId);
         $this->authorize('test', $account);
 
-        $lookback = app(\App\Services\ApplicationSettingsService::class)->integer('automation.imap_lookback_days', 3);
+        $lookback = app(ApplicationSettingsService::class)->integer('automation.imap_lookback_days', 3);
 
         try {
             $result = $imap->sync($account, $lookback);
@@ -485,6 +584,8 @@ class Index extends Component
                 ->get(),
             'mailServerReady' => $settings->centralServerDefaults() !== null,
             'webmailUrl' => $settings->webmailUrl(),
+            'guideImages' => MailboxGuideImage::query()->get()->keyBy('slot'),
+            'canManageGuides' => auth()->user()->can('email_accounts.guides'),
             'users' => $this->canManageServer
                 ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email'])
                 : collect(),

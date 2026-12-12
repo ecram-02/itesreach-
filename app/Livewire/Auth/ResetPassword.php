@@ -5,6 +5,7 @@ namespace App\Livewire\Auth;
 use App\Models\User;
 use App\Models\UserInvitation;
 use App\Services\AuditLogger;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -179,7 +180,25 @@ class ResetPassword extends Component
             'invitation_id' => $invitation->id,
         ]);
 
-        $this->finish($user->email, 'Your password has been set. You can now sign in.');
+        $needsMailbox = ! $user->emailAccounts()->where('is_active', true)->exists();
+
+        if ($needsMailbox) {
+            $user->forceFill(['mailbox_setup_required' => true])->save();
+        }
+
+        Auth::login($user);
+        session()->regenerate();
+
+        $user->forceFill(['last_login_at' => now()])->save();
+        app(AuditLogger::class)->log('auth.login', $user, metadata: ['ip' => request()->ip(), 'invitation' => true]);
+
+        session()->flash('status', $needsMailbox
+            ? 'Your password is set. Connect your mailbox to finish setting up your account.'
+            : 'Your password is set. Welcome to ITES Reach.');
+
+        $this->redirect($needsMailbox
+            ? route('email-accounts.index', ['onboarding' => 1])
+            : route('dashboard'));
     }
 
     private function finish(string $email, string $message): void

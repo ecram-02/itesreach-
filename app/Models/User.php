@@ -23,6 +23,7 @@ class User extends Authenticatable
         'job_title',
         'phone',
         'is_active',
+        'mailbox_setup_required',
         'last_login_at',
         'timezone',
     ];
@@ -38,6 +39,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'mailbox_setup_required' => 'boolean',
             'last_login_at' => 'datetime',
         ];
     }
@@ -65,6 +67,11 @@ class User extends Authenticatable
     public function invitations(): HasMany
     {
         return $this->hasMany(UserInvitation::class);
+    }
+
+    public function emailAccounts(): HasMany
+    {
+        return $this->hasMany(EmailAccount::class);
     }
 
     public function latestInvitation(): HasOne

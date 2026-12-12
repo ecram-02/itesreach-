@@ -45,6 +45,7 @@ class PermissionCatalogue
                 'email_accounts.manage' => 'Configure server and shared accounts',
                 'email_accounts.use' => 'Create and use own sender identity',
                 'email_accounts.test' => 'Test mail connections',
+                'email_accounts.guides' => 'Upload mailbox setup guide images',
             ],
             'Repeat emails' => [
                 'followups.view' => 'View repeat email automation',

@@ -14,6 +14,13 @@
                 </a>
             @endif
 
+            @if ($canManageGuides)
+                <button type="button" class="button button-secondary" wire:click="openGuideImages">
+                    <x-icon name="upload" :size="14" />
+                    Guide images
+                </button>
+            @endif
+
             @can('create', App\Models\EmailAccount::class)
                 <button type="button" class="button button-primary" wire:click="openCreate">
                     <x-icon name="plus" :size="14" />
@@ -22,6 +29,16 @@
             @endcan
         </x-slot:actions>
     </x-page-header>
+
+    @if (auth()->user()->mailbox_setup_required)
+        <div class="alert alert-info" style="margin-bottom: 18px;">
+            <x-icon name="mail" :size="15" />
+            <div>
+                <strong>Finish setting up your mailbox.</strong>
+                Connect your sender identity so campaigns send from your address and replies return to you.
+            </div>
+        </div>
+    @endif
 
     @if (! $mailServerReady)
         <div class="alert alert-warning" style="margin-bottom: 18px;">
@@ -159,6 +176,11 @@
                         <div>
                             <strong>Open webmail</strong>
                             <p>Sign in with your ITES email address and your usual password.</p>
+                            @if ($image = $guideImages->get('webmail'))
+                                <a href="{{ $image->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 8px;">
+                                    <img src="{{ $image->url() }}" alt="{{ $image->label() }}" style="width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
+                                </a>
+                            @endif
                         </div>
                     </li>
                     <li>
@@ -166,6 +188,11 @@
                         <div>
                             <strong>Create an app password</strong>
                             <p>Open your account or security settings and create a new app password named “ITES Reach”. Copy it somewhere safe.</p>
+                            @if ($image = $guideImages->get('app_password'))
+                                <a href="{{ $image->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 8px;">
+                                    <img src="{{ $image->url() }}" alt="{{ $image->label() }}" style="width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
+                                </a>
+                            @endif
                         </div>
                     </li>
                     <li>
@@ -173,6 +200,11 @@
                         <div>
                             <strong>Connect your identity</strong>
                             <p>Return to this page and paste your mailbox email and the app password. We test the connection before using it.</p>
+                            @if ($image = $guideImages->get('connect'))
+                                <a href="{{ $image->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 8px;">
+                                    <img src="{{ $image->url() }}" alt="{{ $image->label() }}" style="width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
+                                </a>
+                            @endif
                         </div>
                     </li>
                 </ol>
@@ -350,4 +382,49 @@
             @endif
         </x-slot:footer>
     </x-modal>
+
+    @if ($canManageGuides)
+        <x-modal
+            :show="$showGuideImages"
+            close="closeGuideImages"
+            title="Mailbox setup guide images"
+            description="Upload the screenshots colleagues see while connecting their mailbox. PNG, JPG or WebP, up to 4 MB each. Hide any real passwords or private email content before uploading."
+            size="wide"
+        >
+            <div class="stack" style="gap: 14px;">
+                @foreach (\App\Models\MailboxGuideImage::SLOTS as $slot => $label)
+                    <div class="form-section" style="margin: 0;">
+                        <div class="inline" style="justify-content: space-between; width: 100%;">
+                            <strong style="font-size: 11.5px; color: var(--ink);">{{ $loop->iteration }}. {{ $label }}</strong>
+                            @if ($guideImages->has($slot))
+                                <button type="button" class="link-button" wire:click="removeGuide('{{ $slot }}')" wire:confirm="Remove this guide image?">Remove</button>
+                            @endif
+                        </div>
+
+                        @if ($image = $guideImages->get($slot))
+                            <img src="{{ $image->url() }}" alt="{{ $label }}" style="width: 100%; max-height: 220px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 8px;">
+                            <p class="muted-small" style="margin: 6px 0 0;">{{ $image->original_name }}</p>
+                        @else
+                            <p class="muted-small" style="margin: 6px 0 0;">No image uploaded yet. Add a screenshot so colleagues can follow the exact steps.</p>
+                        @endif
+
+                        <div class="inline" style="gap: 8px; margin-top: 9px; align-items: flex-start;">
+                            <div style="flex: 1; min-width: 0;">
+                                <input type="file" class="form-control" wire:model="guideUploads.{{ $slot }}" accept="image/png,image/jpeg,image/webp">
+                                @error('guideUploads.'.$slot) <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <button type="button" class="button button-secondary button-small" wire:click="uploadGuide('{{ $slot }}')" wire:loading.attr="disabled" wire:target="uploadGuide('{{ $slot }}')">
+                                <x-icon name="upload" :size="13" />
+                                Upload
+                            </button>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <x-slot:footer>
+                <button type="button" class="button button-primary" wire:click="closeGuideImages">Done</button>
+            </x-slot:footer>
+        </x-modal>
+    @endif
 </div>
