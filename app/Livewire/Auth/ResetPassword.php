@@ -3,7 +3,9 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Models\UserInvitation;
 use App\Services\AuditLogger;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -26,10 +28,46 @@ class ResetPassword extends Component
 
     public string $password_confirmation = '';
 
+    public bool $invited = false;
+
+    public bool $invitationMissing = false;
+
+    #[Locked]
+    public ?int $invitationId = null;
+
     public function mount(string $token, ?string $email = null): void
     {
         $this->token = $token;
         $this->email = (string) ($email ?? request('email', ''));
+        $this->invited = request()->boolean('invited');
+
+        $invitation = UserInvitation::findByToken($this->token);
+
+        if ($invitation !== null) {
+            $this->invited = true;
+
+            if (! $invitation->isPending()) {
+                $this->invitationMissing = true;
+                $this->addError('email', 'This invitation link has expired or has already been used. Ask an administrator to send a new one.');
+
+                return;
+            }
+
+            if ($this->email === '') {
+                $this->email = $invitation->user->email;
+            } elseif (strcasecmp($invitation->user->email, $this->email) !== 0) {
+                $this->invitationMissing = true;
+                $this->addError('email', 'This invitation link is not valid for that email address.');
+
+                return;
+            }
+
+            $this->invitationId = $invitation->id;
+            $this->email = $invitation->user->email;
+        } elseif ($this->invited) {
+            $this->invitationMissing = true;
+            $this->addError('email', 'This invitation link is no longer valid. Ask an administrator to send a new one.');
+        }
     }
 
     public function resetPassword(): void
@@ -39,6 +77,19 @@ class ResetPassword extends Component
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'confirmed', PasswordRule::min(10)->letters()->mixedCase()->numbers()],
         ]);
+
+        if ($this->invitationId !== null) {
+            $this->completeInvitationReset();
+
+            return;
+        }
+
+        if ($this->invited) {
+            $this->invitationMissing = true;
+            $this->addError('email', 'This invitation link has expired or has already been used. Ask an administrator to send a new one.');
+
+            return;
+        }
 
         $status = Password::reset(
             [
@@ -53,6 +104,11 @@ class ResetPassword extends Component
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                UserInvitation::query()
+                    ->where('user_id', $user->id)
+                    ->whereNull('accepted_at')
+                    ->update(['accepted_at' => now()]);
+
                 app(AuditLogger::class)->log('auth.password_reset', $user);
             },
         );
@@ -63,8 +119,75 @@ class ResetPassword extends Component
             return;
         }
 
-        session()->flash('status', 'Your password has been reset. You can now sign in.');
-        $this->redirect(route('login'), navigate: true);
+        $this->finish($this->email, 'Your password has been reset. You can now sign in.');
+    }
+
+    private function completeInvitationReset(): void
+    {
+        $invitation = UserInvitation::query()->with('user')->find($this->invitationId);
+
+        if ($invitation === null || ! $invitation->isPending()) {
+            $this->invitationMissing = true;
+            $this->addError('email', 'This invitation link has expired or has already been used. Ask an administrator to send a new one.');
+
+            return;
+        }
+
+        $user = $invitation->user;
+
+        if (strcasecmp($user->email, $this->email) !== 0) {
+            $this->invitationMissing = true;
+            $this->addError('email', 'This invitation link is not valid for that email address.');
+
+            return;
+        }
+
+        $claimed = false;
+
+        DB::transaction(function () use ($invitation, $user, &$claimed): void {
+            $claimed = UserInvitation::query()
+                ->whereKey($invitation->id)
+                ->whereNull('accepted_at')
+                ->where('expires_at', '>', now())
+                ->update(['accepted_at' => now()]) === 1;
+
+            if (! $claimed) {
+                return;
+            }
+
+            $user->forceFill([
+                'password' => Hash::make($this->password),
+                'remember_token' => Str::random(60),
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ])->save();
+
+            UserInvitation::query()
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $invitation->id)
+                ->whereNull('accepted_at')
+                ->update(['expires_at' => now()]);
+        });
+
+        if (! $claimed) {
+            $this->invitationMissing = true;
+            $this->addError('email', 'This invitation link has expired or has already been used. Ask an administrator to send a new one.');
+
+            return;
+        }
+
+        app(AuditLogger::class)->log('auth.password_set', $user, metadata: [
+            'invitation_id' => $invitation->id,
+        ]);
+
+        $this->finish($user->email, 'Your password has been set. You can now sign in.');
+    }
+
+    private function finish(string $email, string $message): void
+    {
+        session()->flash('status', $message);
+        session()->flash('login_email', $email);
+
+        $this->redirect(route('login'));
     }
 
     public function render()

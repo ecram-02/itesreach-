@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Users\Index as UsersIndex;
+use App\Mail\ColleagueInvite;
+use App\Models\EmailAccount;
+use App\Models\User;
+use App\Models\UserInvitation;
+use App\Services\ApplicationSettingsService;
+use App\Services\SmtpMailer;
+use App\Support\Access\RoleCatalogue;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class UserInvitationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
+    public function test_administrator_can_invite_colleagues_by_pasting_email_addresses(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->assertSet('showInvite', true)
+            ->assertSet('inviteExpiry', 120)
+            ->set('inviteEmails', "jane.doe@example.test\njohn.smith@example.test, jane.doe@example.test")
+            ->set('inviteRole', RoleCatalogue::OUTREACH_OFFICER)
+            ->set('inviteExpiry', 90)
+            ->call('sendInvites')
+            ->assertHasNoErrors()
+            ->assertSet('showInvite', false);
+
+        $jane = User::query()->where('email', 'jane.doe@example.test')->firstOrFail();
+        $john = User::query()->where('email', 'john.smith@example.test')->firstOrFail();
+
+        $this->assertSame('Jane Doe', $jane->name);
+        $this->assertSame('John Smith', $john->name);
+        $this->assertTrue($jane->is_active);
+        $this->assertTrue($jane->hasRole(RoleCatalogue::OUTREACH_OFFICER));
+        $this->assertTrue($john->hasRole(RoleCatalogue::OUTREACH_OFFICER));
+        $this->assertNull($jane->last_login_at);
+        $this->assertNotNull($jane->email_verified_at);
+        $this->assertTrue($jane->latestInvitation->isPending());
+        $this->assertDatabaseCount('user_invitations', 2);
+        $this->assertEqualsWithDelta(now()->addMinutes(90)->timestamp, $jane->latestInvitation->expires_at->timestamp, 3);
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use ($jane): bool {
+            return $mail->hasTo($jane->email)
+                && $mail->expiresInMinutes === 90
+                && str_contains($mail->url, '/reset-password/')
+                && str_contains($mail->url, 'invited=1');
+        });
+
+        Mail::assertSentTimes(ColleagueInvite::class, 2);
+    }
+
+    public function test_default_expiry_comes_from_application_settings(): void
+    {
+        Mail::fake();
+
+        app(ApplicationSettingsService::class)->update([
+            'users.invite_expiry_minutes' => 45,
+        ]);
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->assertSet('inviteExpiry', 45)
+            ->set('inviteEmails', 'expiry@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $invitation = UserInvitation::query()->firstOrFail();
+
+        $this->assertEqualsWithDelta(now()->addMinutes(45)->timestamp, $invitation->expires_at->timestamp, 3);
+    }
+
+    public function test_invitations_are_sent_through_the_central_mailbox_when_available(): void
+    {
+        $admin = $this->admin();
+
+        $account = EmailAccount::query()->create([
+            'user_id' => null,
+            'credential_source' => 'own',
+            'is_central' => true,
+            'name' => 'ITES central channel',
+            'email' => 'info@itesmw.com',
+            'from_name' => 'ITES',
+            'smtp_host' => 'mail.itesmw.com',
+            'smtp_username' => 'info@itesmw.com',
+            'smtp_password' => 'central-secret',
+            'imap_host' => 'mail.itesmw.com',
+            'imap_username' => 'info@itesmw.com',
+            'imap_password' => 'central-secret',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $delivered = null;
+
+        $this->mock(SmtpMailer::class, function ($mock) use (&$delivered, $account): void {
+            $mock->shouldReceive('messageId')
+                ->once()
+                ->withArgs(fn (EmailAccount $candidate): bool => $candidate->is($account))
+                ->andReturn('invite@itesmw.com');
+
+            $mock->shouldReceive('deliver')
+                ->once()
+                ->withArgs(function (...$arguments) use (&$delivered): bool {
+                    $delivered = $arguments;
+
+                    return true;
+                });
+        });
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'new.colleague@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($delivered);
+        $this->assertCount(7, $delivered);
+
+        [$sentAccount, $to, $toName, $subject, $html, $text, $messageId] = $delivered;
+
+        $this->assertTrue($sentAccount->is($account));
+        $this->assertSame('new.colleague@example.test', $to);
+        $this->assertSame('New Colleague', $toName);
+        $this->assertStringContainsString('password', $subject);
+        $this->assertStringContainsString('Set my password', $html);
+        $this->assertStringContainsString('/reset-password/', $html);
+        $this->assertStringContainsString('120 minutes', $html);
+        $this->assertStringContainsString('new.colleague', $html);
+        $this->assertSame('invite@itesmw.com', $messageId);
+    }
+
+    public function test_invited_colleague_sets_password_and_can_sign_in(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'invited@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $url = null;
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use (&$url): bool {
+            $url = $mail->url;
+
+            return true;
+        });
+
+        $this->assertNotNull($url);
+
+        [$token, $email] = $this->tokenFromUrl($url);
+
+        Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
+            ->assertSet('invited', true)
+            ->assertSet('invitationMissing', false)
+            ->set('password', 'NewPassword123')
+            ->set('password_confirmation', 'NewPassword123')
+            ->call('resetPassword')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('login'));
+
+        $user = User::query()->where('email', 'invited@example.test')->firstOrFail();
+
+        $this->assertTrue(Hash::check('NewPassword123', $user->password));
+        $this->assertNotNull($user->fresh()->latestInvitation->accepted_at);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.password_set']);
+
+        Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
+            ->assertSet('invitationMissing', true)
+            ->assertHasErrors('email');
+
+        Livewire::test(Login::class)
+            ->set('email', 'invited@example.test')
+            ->set('password', 'NewPassword123')
+            ->call('authenticate')
+            ->assertRedirect(route('dashboard'));
+
+        auth()->logout();
+
+        $this->withSession(['status' => 'Your password has been set. You can now sign in.'])
+            ->get(route('login'))
+            ->assertOk()
+            ->assertSee('Your password has been set. You can now sign in.');
+    }
+
+    public function test_invitation_expires_after_the_configured_minutes(): void
+    {
+        Mail::fake();
+
+        app(ApplicationSettingsService::class)->update([
+            'users.invite_expiry_minutes' => 30,
+        ]);
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->assertSet('inviteExpiry', 30)
+            ->set('inviteEmails', 'late@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $url = null;
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use (&$url): bool {
+            $url = $mail->url;
+
+            return true;
+        });
+
+        [$token, $email] = $this->tokenFromUrl($url);
+
+        try {
+            Carbon::setTestNow(now()->addMinutes(31));
+
+            Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
+                ->assertSet('invitationMissing', true)
+                ->assertHasErrors('email');
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $this->assertNull(User::query()->where('email', 'late@example.test')->firstOrFail()->latestInvitation->accepted_at);
+    }
+
+    public function test_invalid_addresses_are_rejected_before_any_account_is_created(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'valid@example.test, not-an-email')
+            ->call('sendInvites')
+            ->assertHasErrors('inviteEmails')
+            ->assertSet('showInvite', true);
+
+        $this->assertDatabaseMissing('users', ['email' => 'valid@example.test']);
+        $this->assertDatabaseCount('user_invitations', 0);
+        Mail::assertNothingSent();
+    }
+
+    private function admin(): User
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+
+        return $admin;
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function tokenFromUrl(?string $url): array
+    {
+        $this->assertNotNull($url);
+
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        return [basename($path), (string) ($query['email'] ?? '')];
+    }
+}

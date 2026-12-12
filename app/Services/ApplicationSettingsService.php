@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Crypt;
 
 class ApplicationSettingsService
 {
-    public const CACHE_KEY = 'ites-reach.application-settings.v1';
+    public const CACHE_KEY = 'ites-reach.application-settings.v2';
 
     /**
      * Canonical settings definitions. Values here are safe application defaults.
@@ -43,6 +43,13 @@ class ApplicationSettingsService
                 'type' => 'string',
                 'group' => 'Application',
                 'label' => 'Default contact country',
+            ],
+            'users.invite_expiry_minutes' => [
+                'value' => '120',
+                'type' => 'integer',
+                'group' => 'Access',
+                'label' => 'Invitation link expiry (minutes)',
+                'description' => 'How long a colleague has to set their password after an invitation is sent. Use between 15 and 10080 minutes; the default is 120.',
             ],
             'automation.enabled' => [
                 'value' => '1',

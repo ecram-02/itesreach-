@@ -111,6 +111,15 @@ Permissions are granular (`campaigns.*`, `contacts.*`, `reports.*`, `settings.*`
 `users.*`, `roles.*`, `email_accounts.*`, `suppressions.*`, `follow_ups.*`,
 `responses.*`, `audit.view`, ...). Adjust them under `/roles`.
 
+## Inviting colleagues
+
+Administrators open **Users → Invite colleagues**, paste one or more email addresses,
+choose a role and send. Each colleague receives a branded, single-use link to set their
+own password. Invitations expire after **120 minutes** by default; change the default
+under **Settings → Access** or override it for a single batch in the invite dialog.
+New accounts receive the selected role and can edit their derived display name from
+their profile after signing in; existing accounts keep their current role.
+
 ## Sending identities
 
 The mail server is configured once by an administrator under **Settings > Mail server**

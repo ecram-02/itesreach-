@@ -6,10 +6,16 @@
     >
         <x-slot:actions>
             @can('users.manage')
-                <button type="button" class="button button-primary" wire:click="openCreate">
-                    <x-icon name="plus" :size="14" />
-                    New user
-                </button>
+                <div class="action-group">
+                    <button type="button" class="button button-primary" wire:click="openInvite">
+                        <x-icon name="mail" :size="14" />
+                        Invite colleagues
+                    </button>
+                    <button type="button" class="button button-secondary" wire:click="openCreate">
+                        <x-icon name="plus" :size="14" />
+                        New user
+                    </button>
+                </div>
             @endcan
         </x-slot:actions>
     </x-page-header>
@@ -61,7 +67,20 @@
                                     </div>
                                 </td>
                                 <td><span class="badge">{{ $user->roleLabel() }}</span></td>
-                                <td><x-status-pill tone="{{ $user->is_active ? 'success' : 'muted' }}" :label="$user->is_active ? 'Active' : 'Inactive'" /></td>
+                                <td>
+                                    @php($invitation = $user->latestInvitation)
+                                    @if (! $user->is_active)
+                                        <x-status-pill tone="muted" label="Inactive" />
+                                    @elseif ($user->last_login_at)
+                                        <x-status-pill tone="success" label="Active" />
+                                    @elseif ($invitation?->isPending())
+                                        <x-status-pill tone="warning" label="Invite pending" />
+                                    @elseif ($invitation && ! $invitation->isAccepted() && $invitation->isExpired())
+                                        <x-status-pill tone="muted" label="Invite expired" />
+                                    @else
+                                        <x-status-pill tone="success" label="Active" />
+                                    @endif
+                                </td>
                                 <td class="numeric">{{ $user->last_login_at?->diffForHumans(short: true) ?? 'Never' }}</td>
                                 <td class="numeric">{{ $user->created_at?->format('j M Y') }}</td>
                                 <td class="row-actions">
@@ -133,6 +152,78 @@
             <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled">
                 <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $editing ? 'Save user' : 'Create user' }}</span>
                 <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
+            </button>
+        </x-slot:footer>
+    </x-modal>
+
+    <x-modal :show="$showInvite" close="closeInvite" title="Invite colleagues" description="Paste one or more email addresses. Each colleague receives a secure, single-use link to set their own password." size="wide">
+        <div class="alert alert-info" style="margin-bottom: 16px;">
+            <x-icon name="mail" :size="15" />
+            <div>
+                <strong>Each colleague gets their own account.</strong>
+                New accounts use the role you choose. Their display name is taken from the email address and can be changed after signing in.
+            </div>
+        </div>
+
+        @if (! empty($inviteResults['failed']))
+            <div class="alert alert-warning" role="alert" style="margin-bottom: 16px;">
+                <x-icon name="alert-circle" :size="15" />
+                <div>
+                    <strong>{{ count($inviteResults['sent'] ?? []) }} sent, {{ count($inviteResults['failed']) }} not sent.</strong>
+                    <ul style="margin: 7px 0 0; padding-left: 16px; font-size: 10px; line-height: 1.8;">
+                        @foreach ($inviteResults['failed'] as $failure)
+                            <li><strong>{{ $failure['email'] }}</strong> — {{ $failure['reason'] }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endif
+
+        <div class="form-grid">
+            <x-field label="Email addresses" name="inviteEmails" required class="field-full" hint="Separate addresses with commas, spaces or new lines. Up to 25 at a time.">
+                <textarea
+                    rows="5"
+                    class="form-textarea @error('inviteEmails') is-invalid @enderror"
+                    wire:model="inviteEmails"
+                    placeholder="jane@itesmw.com&#10;john@itesmw.com"
+                ></textarea>
+            </x-field>
+
+            <x-field label="Role" name="inviteRole" required hint="Applies to new accounts only. Existing accounts keep their current role.">
+                <select class="form-select" wire:model="inviteRole">
+                    @foreach ($roles as $roleName)
+                        <option value="{{ $roleName }}">{{ $roleName }}</option>
+                    @endforeach
+                </select>
+            </x-field>
+
+            <x-field label="Link expires after" name="inviteExpiry" required hint="Minutes, between 15 and 10080. The application default is 120 and can be changed in Application settings.">
+                <div class="inline" style="gap: 8px;">
+                    <input
+                        type="number"
+                        min="15"
+                        max="10080"
+                        step="1"
+                        class="form-control @error('inviteExpiry') is-invalid @enderror"
+                        wire:model="inviteExpiry"
+                        style="max-width: 140px;"
+                    >
+                    <span class="muted-small">minutes</span>
+                </div>
+            </x-field>
+        </div>
+
+        <x-slot:footer>
+            <button type="button" class="button button-secondary" wire:click="closeInvite">Cancel</button>
+            <button type="button" class="button button-primary" wire:click="sendInvites" wire:loading.attr="disabled" wire:target="sendInvites">
+                <span wire:loading.remove wire:target="sendInvites" class="inline">
+                    <x-icon name="send" :size="14" />
+                    Send invitations
+                </span>
+                <span wire:loading wire:target="sendInvites" class="inline">
+                    <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color: #fff;"></span>
+                    Sending…
+                </span>
             </button>
         </x-slot:footer>
     </x-modal>

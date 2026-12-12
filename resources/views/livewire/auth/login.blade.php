@@ -6,6 +6,20 @@
 </div>
 
 <form wire:submit="authenticate" class="auth-form" novalidate>
+    @if (session('status'))
+        <div class="alert alert-success" role="status">
+            <x-icon name="check-circle" :size="15" />
+            <div>{{ session('status') }}</div>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">
+            <x-icon name="alert-circle" :size="15" />
+            <div>{{ session('error') }}</div>
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" style="margin-bottom: 0;">
             <x-icon name="alert-circle" :size="15" />

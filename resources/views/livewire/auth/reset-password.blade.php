@@ -5,11 +5,37 @@
 </a>
 
 <div class="auth-heading">
-    <p class="eyebrow" style="color:#7b8ca2;">Account security</p>
-    <h2>Choose a new password</h2>
-    <p>Set a strong password for <strong>{{ $email }}</strong>. You will use it to sign in from now on.</p>
+    @if ($invitationMissing)
+        <p class="eyebrow" style="color:#7b8ca2;">Colleague invitation</p>
+        <h2>This link is no longer valid</h2>
+        <p>The invitation may have expired or already been used. Ask an administrator to send a new invitation, or request a password reset below.</p>
+    @else
+        <p class="eyebrow" style="color:#7b8ca2;">{{ $invited ? 'Welcome to ITES Reach' : 'Account security' }}</p>
+        <h2>{{ $invited ? 'Set your password' : 'Choose a new password' }}</h2>
+        <p>
+            @if ($invited)
+                Welcome. Choose a password for <strong>{{ $email }}</strong> to finish setting up your account.
+            @else
+                Set a strong password for <strong>{{ $email }}</strong>. You will use it to sign in from now on.
+            @endif
+        </p>
+    @endif
 </div>
 
+@if ($invitationMissing)
+    <div class="alert alert-warning" role="alert" style="margin-bottom: 16px;">
+        <x-icon name="alert-circle" :size="15" />
+        <div>
+            <strong>Invitation link unavailable.</strong>
+            <div>{{ $errors->first('email') ?: 'The link may have expired or already been used.' }}</div>
+        </div>
+    </div>
+
+    <a href="{{ route('password.request') }}" class="button button-primary button-full" wire:navigate>
+        <x-icon name="mail" :size="14" />
+        Request a new reset link
+    </a>
+@else
 <form wire:submit="resetPassword" class="auth-form" novalidate>
     <input type="hidden" wire:model="token">
 
@@ -73,5 +99,6 @@
         Choosing a new password signs you out of any other active sessions.
     </p>
 </form>
+@endif
 
 </div>

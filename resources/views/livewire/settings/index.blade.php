@@ -33,6 +33,7 @@
             @foreach ($grouped as $group => $settings)
                 <x-panel :title="$group" :description="match($group) {
                     'Application' => 'Identity, locale and default contact preferences.',
+                    'Access' => 'Colleague invitations and password setup links.',
                     'Automation' => 'Master switches for mailbox sync and repeat email dispatch.',
                     'Sending' => 'Global rate limits and permitted sending hours.',
                     'Mail server' => 'The server is configured once here. Each colleague then connects their own mailbox identity, or sends through the central channel you enable under Sending accounts. The webmail address is where they create an app password.',

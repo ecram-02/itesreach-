@@ -3,9 +3,13 @@
 namespace App\Livewire\Users;
 
 use App\Models\User;
+use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use App\Services\UserInviter;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -43,6 +47,17 @@ class Index extends Component
     public string $password = '';
 
     public string $password_confirmation = '';
+
+    public bool $showInvite = false;
+
+    public string $inviteEmails = '';
+
+    public string $inviteRole = RoleCatalogue::OUTREACH_OFFICER;
+
+    public int $inviteExpiry = 120;
+
+    /** @var array{sent: array<int, array{email: string, existing: bool}>, failed: array<int, array{email: string, reason: string}>} */
+    public array $inviteResults = [];
 
     public function mount(): void
     {
@@ -94,6 +109,86 @@ class Index extends Component
         $this->resetValidation();
     }
 
+    public function openInvite(): void
+    {
+        $this->authorize('create', User::class);
+
+        $this->resetValidation();
+        $this->inviteEmails = '';
+        $this->inviteRole = RoleCatalogue::OUTREACH_OFFICER;
+        $this->inviteExpiry = max(15, min(10080, app(ApplicationSettingsService::class)->integer('users.invite_expiry_minutes', 120)));
+        $this->inviteResults = [];
+        $this->showInvite = true;
+    }
+
+    public function closeInvite(): void
+    {
+        $this->showInvite = false;
+        $this->inviteResults = [];
+        $this->resetValidation();
+    }
+
+    public function sendInvites(UserInviter $inviter): void
+    {
+        $this->authorize('create', User::class);
+
+        $this->validate([
+            'inviteEmails' => ['required', 'string', 'max:5000'],
+            'inviteRole' => ['required', 'string', Rule::in(RoleCatalogue::names())],
+            'inviteExpiry' => ['required', 'integer', 'min:15', 'max:10080'],
+        ], [
+            'inviteEmails.required' => 'Paste at least one email address.',
+            'inviteExpiry.min' => 'The link must stay valid for at least 15 minutes.',
+            'inviteExpiry.max' => 'The link cannot stay valid for more than 10080 minutes (7 days).',
+        ]);
+
+        $emails = collect(preg_split('/[\s,;]+/', $this->inviteEmails) ?: [])
+            ->map(fn (string $email): string => Str::lower(trim($email)))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($emails->isEmpty()) {
+            $this->addError('inviteEmails', 'Paste at least one email address.');
+
+            return;
+        }
+
+        if ($emails->count() > 25) {
+            $this->addError('inviteEmails', 'Invite up to 25 colleagues at a time.');
+
+            return;
+        }
+
+        $invalid = $emails->filter(fn (string $email): bool => filter_var($email, FILTER_VALIDATE_EMAIL) === false);
+
+        if ($invalid->isNotEmpty()) {
+            $this->addError('inviteEmails', 'Check these addresses: '.$invalid->take(5)->implode(', ').($invalid->count() > 5 ? '…' : ''));
+
+            return;
+        }
+
+        $results = $inviter->invite($emails->all(), $this->inviteRole, $this->inviteExpiry, auth()->user());
+        $sent = count($results['sent']);
+        $failed = count($results['failed']);
+
+        $this->inviteResults = $results;
+
+        if ($failed === 0) {
+            $this->showInvite = false;
+            $this->inviteEmails = '';
+            $this->dispatch('notify', type: 'success', message: $sent === 1
+                ? "Invitation sent. The link expires in {$this->inviteExpiry} minutes."
+                : "{$sent} invitations sent. Each link expires in {$this->inviteExpiry} minutes.");
+
+            return;
+        }
+
+        $this->dispatch('notify', type: 'warning', message: $sent === 0
+            ? 'No invitations were sent. Review the addresses and try again.'
+            : "{$sent} sent, {$failed} not sent. Review the details in the dialog.");
+    }
+
     public function save(): void
     {
         $this->authorize($this->editing ? 'update' : 'create', $this->editing ?? User::class);
@@ -102,12 +197,12 @@ class Index extends Component
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($this->editing?->id)],
+            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($this->editing?->id)],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'timezone' => ['required', 'string', \Illuminate\Validation\Rule::in(timezone_identifiers_list())],
+            'timezone' => ['required', 'string', Rule::in(timezone_identifiers_list())],
             'is_active' => ['boolean'],
-            'userRole' => ['required', 'string', \Illuminate\Validation\Rule::in(RoleCatalogue::names())],
+            'userRole' => ['required', 'string', Rule::in(RoleCatalogue::names())],
             'password' => $passwordRule,
         ], [
             'password.confirmed' => 'The password confirmation does not match.',
@@ -180,7 +275,7 @@ class Index extends Component
     public function render()
     {
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'latestInvitation'])
             ->when($this->search !== '', function ($query) {
                 $term = '%'.trim($this->search).'%';
                 $query->where(fn ($inner) => $inner

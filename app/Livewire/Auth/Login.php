@@ -21,6 +21,11 @@ class Login extends Component
 
     public bool $remember = false;
 
+    public function mount(): void
+    {
+        $this->email = (string) session('login_email', '');
+    }
+
     public function authenticate(): void
     {
         $this->validate([

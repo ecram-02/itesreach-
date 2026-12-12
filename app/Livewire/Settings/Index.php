@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Models\ApplicationSetting;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,12 @@ class Index extends Component
                     str_ends_with($key, 'password') => ['nullable', 'string', 'max:500'],
                     default => ['nullable', 'string', 'max:190'],
                 };
+
+                continue;
+            }
+
+            if ($key === 'users.invite_expiry_minutes') {
+                $rules[$label] = ['required', 'integer', 'min:15', 'max:10080'];
 
                 continue;
             }
@@ -89,7 +96,7 @@ class Index extends Component
             }
         }
 
-        app(AuditLogger::class)->log('settings.updated', \App\Models\ApplicationSetting::class, newValues: [
+        app(AuditLogger::class)->log('settings.updated', ApplicationSetting::class, newValues: [
             'keys' => array_keys($this->values),
         ]);
 
