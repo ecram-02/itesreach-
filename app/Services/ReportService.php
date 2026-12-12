@@ -208,6 +208,9 @@ class ReportService
                 'campaignContacts as awaiting_count' => fn ($query) => $query->whereNotNull('initial_sent_at')->whereNull('responded_at'),
                 'messages as sent_count' => fn ($query) => $query->outgoing()->successful(),
                 'messages as reply_count' => fn ($query) => $query->incoming(),
+                'messages as opened_count' => fn ($query) => $query->outgoing()->successful()->where('open_count', '>', 0),
+                'messages as clicked_count' => fn ($query) => $query->outgoing()->successful()->where('click_count', '>', 0),
+                'messages as bounced_count' => fn ($query) => $query->outgoing()->where('status', EmailMessage::STATUS_BOUNCED),
             ])
             ->orderByDesc('updated_at')
             ->limit($limit)
@@ -237,6 +240,9 @@ class ReportService
                 'sent' => $sent,
                 'replies' => (int) $campaign->reply_count,
                 'responded' => $responded,
+                'opened' => (int) $campaign->opened_count,
+                'clicked' => (int) $campaign->clicked_count,
+                'bounced' => (int) $campaign->bounced_count,
                 'awaiting' => (int) $campaign->awaiting_count,
                 'response_rate' => $sent > 0 ? round(($responded / $sent) * 100, 1) : 0,
                 'next_send_at' => $nextSend ? CarbonImmutable::parse($nextSend) : null,

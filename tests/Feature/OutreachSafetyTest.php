@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendEmailMessage;
+use App\Livewire\Campaigns\Index as CampaignsIndex;
+use App\Livewire\Campaigns\Show as CampaignShow;
 use App\Livewire\Responses\Index as ResponsesIndex;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
@@ -179,6 +181,8 @@ class OutreachSafetyTest extends TestCase
 
     public function test_repeat_emails_send_as_fresh_messages_without_threading_headers(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-09 10:00', 'Africa/Blantyre'));
+
         [$campaign, $contact, $account, , $member] = $this->campaignContext(withRule: true);
 
         $campaign->forceFill([
@@ -350,6 +354,70 @@ class OutreachSafetyTest extends TestCase
         $this->assertSame(CampaignContact::STATUS_RESPONDED, $memberA->fresh()->status);
         $this->assertSame(Contact::STATUS_RESPONDED, $contact->fresh()->status);
         $this->assertFalse((bool) $reply->fresh()->needs_review);
+    }
+
+    public function test_campaign_listing_deletes_a_draft_and_records_an_audit_entry(): void
+    {
+        $admin = $this->admin();
+        [$campaign] = $this->campaignContext();
+        $campaign->update(['status' => Campaign::STATUS_DRAFT]);
+
+        Livewire::actingAs($admin)
+            ->test(CampaignsIndex::class)
+            ->call('delete', $campaign->id)
+            ->assertHasNoErrors();
+
+        $this->assertModelMissing($campaign);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'campaign.deleted',
+            'auditable_id' => $campaign->id,
+        ]);
+    }
+
+    public function test_campaign_listing_delete_is_denied_without_permission(): void
+    {
+        $viewer = User::factory()->create(['is_active' => true]);
+        $viewer->assignRole(RoleCatalogue::REPORT_VIEWER);
+
+        [$campaign] = $this->campaignContext();
+        $campaign->update(['status' => Campaign::STATUS_DRAFT]);
+
+        Livewire::actingAs($viewer)
+            ->test(CampaignsIndex::class)
+            ->call('delete', $campaign->id)
+            ->assertForbidden();
+
+        $this->assertModelExists($campaign);
+    }
+
+    public function test_campaign_detail_shows_delivery_and_engagement_tracking(): void
+    {
+        $admin = $this->admin();
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_SENT,
+            'sent_at' => now()->subHour(),
+            'open_count' => 2,
+            'opened_at' => now()->subMinutes(30),
+            'click_count' => 1,
+            'clicked_at' => now()->subMinutes(20),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(CampaignShow::class, ['campaign' => $campaign])
+            ->assertSee('Tracking')
+            ->assertSee('Delivered')
+            ->assertSee('2 total opens')
+            ->assertSee('1 total click')
+            ->assertSee('Repeat emails')
+            ->assertSee('Next scheduled email');
     }
 
     public function test_tracking_pixel_requires_a_valid_signature(): void

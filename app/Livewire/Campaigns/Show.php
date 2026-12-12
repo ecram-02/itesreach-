@@ -5,6 +5,7 @@ namespace App\Livewire\Campaigns;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
+use App\Models\EmailMessage;
 use App\Models\ScheduledFollowUp;
 use App\Services\AuditLogger;
 use App\Services\CampaignSendingService;
@@ -223,6 +224,12 @@ class Show extends Component
 
         $recipients = $this->campaign->campaignContacts()
             ->with(['contact', 'assignedOfficer'])
+            ->withCount([
+                'messages as sent_messages_count' => fn ($query) => $query->outgoing()->successful(),
+                'messages as opened_messages_count' => fn ($query) => $query->outgoing()->where('open_count', '>', 0),
+                'messages as clicked_messages_count' => fn ($query) => $query->outgoing()->where('click_count', '>', 0),
+                'messages as reply_messages_count' => fn ($query) => $query->incoming(),
+            ])
             ->when($this->recipientSearch !== '', function ($query) {
                 $term = '%'.trim($this->recipientSearch).'%';
                 $query->whereHas('contact', fn ($inner) => $inner
@@ -253,9 +260,21 @@ class Show extends Component
         $stats = [
             'recipients' => $this->campaign->campaignContacts()->count(),
             'sent' => $this->campaign->messages()->outgoing()->successful()->count(),
+            'delivered' => $this->campaign->messages()->outgoing()->successful()->count(),
+            'opened' => $this->campaign->messages()->outgoing()->successful()->where('open_count', '>', 0)->count(),
+            'open_count' => (int) $this->campaign->messages()->outgoing()->sum('open_count'),
+            'clicked' => $this->campaign->messages()->outgoing()->successful()->where('click_count', '>', 0)->count(),
+            'click_count' => (int) $this->campaign->messages()->outgoing()->sum('click_count'),
             'responses' => $this->campaign->messages()->incoming()->count(),
             'responded' => $this->campaign->campaignContacts()->whereNotNull('responded_at')->count(),
             'no_response' => $this->campaign->campaignContacts()->whereNotNull('initial_sent_at')->whereNull('responded_at')->count(),
+            'bounced' => $this->campaign->messages()->outgoing()->where('status', EmailMessage::STATUS_BOUNCED)->count(),
+            'failed' => $this->campaign->messages()->outgoing()->where('status', EmailMessage::STATUS_FAILED)->count(),
+            'repeat_sent' => $this->campaign->messages()->outgoing()->where('kind', EmailMessage::KIND_FOLLOW_UP)->successful()->count(),
+            'repeat_pending' => $this->campaign->scheduledFollowUps()->where('status', ScheduledFollowUp::STATUS_PENDING)->count(),
+            'repeat_completed' => $this->campaign->scheduledFollowUps()->where('status', ScheduledFollowUp::STATUS_SENT)->count(),
+            'unsubscribed' => $this->campaign->campaignContacts()->where('status', CampaignContact::STATUS_UNSUBSCRIBED)->count(),
+            'awaiting' => $this->campaign->campaignContacts()->whereNotNull('initial_sent_at')->whereNull('responded_at')->count(),
         ];
 
         $recentResponses = $this->campaign->messages()

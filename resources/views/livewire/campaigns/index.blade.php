@@ -112,6 +112,19 @@
                                                 <x-icon name="edit" :size="14" />
                                             </a>
                                         @endcan
+                                        @can('delete', $campaign)
+                                            <x-confirm-button
+                                                action="delete"
+                                                :params="$campaign->id"
+                                                title="Delete this campaign?"
+                                                message="The campaign and its recipient list will be permanently deleted. Sent messages and contact history are kept."
+                                                confirm-label="Delete campaign"
+                                                icon="trash"
+                                                class="button button-ghost button-small button-icon"
+                                            >
+                                                <span class="sr-only">Delete</span>
+                                            </x-confirm-button>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>

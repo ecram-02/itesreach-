@@ -13,7 +13,7 @@
         .meta { margin-top: 5px; color: #94a3b8; font-size: 8.5px; }
         h2 { margin: 18px 0 7px; color: #123b5d; font-size: 12px; }
         .stat-grid { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 6px; }
-        .stat-grid td { width: 16.6%; padding: 9px 10px; border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc; }
+        .stat-grid td { width: 12.5%; padding: 9px 10px; border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc; }
         .stat-label { display: block; color: #64748b; font-size: 7.5px; font-weight: bold; letter-spacing: .05em; text-transform: uppercase; }
         .stat-value { display: block; margin-top: 2px; color: #123b5d; font-size: 17px; font-weight: bold; }
         table.recipients { width: 100%; border-collapse: collapse; margin-top: 6px; }
@@ -46,6 +46,7 @@
         <div class="meta">
             Audience: {{ number_format($campaign->campaignContacts()->count()) }} contacts
             · Launched: {{ $campaign->launched_at?->timezone($timezone)->format('j M Y, H:i') ?? 'Not launched' }}
+            · Repeat emails sent: {{ number_format($summary['repeat_sent']) }}
             · Generated {{ $generatedAt->format('l, j M Y \a\t H:i') }} ({{ $timezone }})
         </div>
         <div class="next-send">
@@ -61,9 +62,11 @@
     <table class="stat-grid">
         <tr>
             <td><span class="stat-label">Recipients</span><span class="stat-value">{{ number_format($summary['recipients']) }}</span></td>
+            <td><span class="stat-label">Delivered</span><span class="stat-value">{{ number_format($summary['delivered']) }}</span></td>
+            <td><span class="stat-label">Opened</span><span class="stat-value">{{ number_format($summary['opened']) }}</span></td>
+            <td><span class="stat-label">Clicked</span><span class="stat-value">{{ number_format($summary['clicked']) }}</span></td>
             <td><span class="stat-label">Responded</span><span class="stat-value">{{ number_format($summary['responded']) }}</span></td>
             <td><span class="stat-label">No response</span><span class="stat-value">{{ number_format($summary['no_response']) }}</span></td>
-            <td><span class="stat-label">Not sent yet</span><span class="stat-value">{{ number_format($summary['not_sent']) }}</span></td>
             <td><span class="stat-label">Bounced / failed</span><span class="stat-value">{{ number_format($summary['bounced']) }}</span></td>
             <td><span class="stat-label">Unsubscribed</span><span class="stat-value">{{ number_format($summary['unsubscribed']) }}</span></td>
         </tr>
@@ -83,6 +86,7 @@
                     <th>Initial email</th>
                     <th class="numeric">Replies</th>
                     <th>Last reply</th>
+                    <th>Next email</th>
                 </tr>
             </thead>
             <tbody>
@@ -110,6 +114,9 @@
                         <td class="numeric">{{ number_format($row['reply_count']) }}</td>
                         <td>
                             {{ $row['last_reply_at']?->timezone($timezone)->format('j M Y, H:i') ?? '—' }}
+                        </td>
+                        <td>
+                            {{ $row['next_send_at']?->timezone($timezone)->format('j M Y, H:i') ?? '—' }}
                         </td>
                     </tr>
                 @endforeach

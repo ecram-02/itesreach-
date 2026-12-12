@@ -4,6 +4,7 @@ namespace App\Livewire\Campaigns;
 
 use App\Models\Campaign;
 use App\Models\EmailAccount;
+use App\Services\AuditLogger;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -45,6 +46,20 @@ class Index extends Component
     {
         $this->reset('search', 'status', 'account');
         $this->resetPage();
+    }
+
+    public function delete(int $campaignId): void
+    {
+        $campaign = Campaign::query()->visibleTo(auth()->user())->findOrFail($campaignId);
+
+        $this->authorize('delete', $campaign);
+
+        app(AuditLogger::class)->log('campaign.deleted', $campaign, $campaign->only(['name', 'subject', 'status']));
+        $campaign->delete();
+
+        $this->resetPage();
+
+        $this->dispatch('notify', type: 'success', message: 'Campaign deleted. Sent messages and contact history are retained.');
     }
 
     public function render()

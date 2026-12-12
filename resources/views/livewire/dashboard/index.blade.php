@@ -67,7 +67,7 @@
             :value="number_format($stats['replies'])"
             icon="reply"
             tone="green"
-            :caption="$stats['response_rate'].'% response rate from '.number_format($stats['sent']).' sends'"
+            :caption="$stats['response_rate'].'% response rate from '.number_format($stats['sent']).' '.Str::plural('send', $stats['sent'])"
             :href="route('responses.index')"
         />
         <x-stat-card

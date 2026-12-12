@@ -137,11 +137,62 @@
     @endif
 
     <div class="stat-grid stat-grid-compact">
-        <x-stat-card label="Audience" :value="number_format($stats['recipients'])" icon="users" tone="blue" caption="contacts in this campaign" />
-        <x-stat-card label="Emails sent" :value="number_format($stats['sent'])" icon="send" tone="teal" :caption="'of '.number_format($stats['recipients']).' planned recipients'" />
-        <x-stat-card label="Responded" :value="number_format($stats['responded'])" icon="reply" tone="green" :caption="$stats['sent'] > 0 ? round(($stats['responded'] / max($stats['sent'], 1)) * 100, 1).'% of sent emails · '.$stats['responses'].' '.Str::plural('reply', $stats['responses']).' stored' : 'No sends yet'" />
+        <x-stat-card label="Audience" :value="number_format($stats['recipients'])" icon="users" tone="blue" :caption="$stats['unsubscribed'] > 0 ? number_format($stats['unsubscribed']).' unsubscribed' : 'contacts in this campaign'" />
+        <x-stat-card label="Delivered" :value="number_format($stats['delivered'])" icon="send" tone="teal" :caption="$stats['recipients'] > 0 ? round(($stats['delivered'] / max($stats['recipients'], 1)) * 100, 1).'% of audience · SMTP accepted' : 'No sends yet'" />
+        <x-stat-card label="Replied" :value="number_format($stats['responded'])" icon="reply" tone="green" :caption="$stats['sent'] > 0 ? round(($stats['responded'] / max($stats['sent'], 1)) * 100, 1).'% of sent emails · '.$stats['responses'].' '.Str::plural('reply', $stats['responses']).' stored' : 'No sends yet'" />
         <x-stat-card label="No response" :value="number_format($stats['no_response'])" icon="clock" tone="orange" :caption="$stats['no_response'] > 0 ? ($nextSend ? 'Next email '.$nextSend->scheduled_for->timezone($campaign->timezone ?: app(\App\Services\ApplicationSettingsService::class)->timezone())->format('j M, H:i') : 'No repeat email scheduled') : ($stats['responded'] > 0 ? 'Everyone who received the first email has replied' : 'No one is waiting for a first reply')" />
     </div>
+
+    <x-panel
+        title="Tracking"
+        description="Live delivery and engagement for every message in this campaign."
+        class="section-spaced"
+    >
+        <div class="tracking-grid">
+            <div class="tracking-tile">
+                <span class="tracking-label">Opened</span>
+                <strong>{{ number_format($stats['opened']) }}</strong>
+                <small>
+                    @if ($stats['sent'] > 0)
+                        {{ number_format($stats['open_count']) }} total {{ Str::plural('open', $stats['open_count']) }} · {{ round(($stats['opened'] / max($stats['sent'], 1)) * 100, 1) }}% of sent
+                    @else
+                        No emails sent yet
+                    @endif
+                </small>
+            </div>
+            <div class="tracking-tile">
+                <span class="tracking-label">Clicked</span>
+                <strong>{{ number_format($stats['clicked']) }}</strong>
+                <small>
+                    @if ($stats['delivered'] > 0)
+                        {{ number_format($stats['click_count']) }} total {{ Str::plural('click', $stats['click_count']) }} · {{ round(($stats['clicked'] / max($stats['delivered'], 1)) * 100, 1) }}% of delivered
+                    @else
+                        No delivered emails yet
+                    @endif
+                </small>
+            </div>
+            <div class="tracking-tile">
+                <span class="tracking-label">Bounced</span>
+                <strong>{{ number_format($stats['bounced']) }}</strong>
+                <small>{{ number_format($stats['failed']) }} failed {{ Str::plural('send', $stats['failed']) }} kept for review</small>
+            </div>
+            <div class="tracking-tile">
+                <span class="tracking-label">Repeat emails</span>
+                <strong>{{ number_format($stats['repeat_sent']) }}</strong>
+                <small>{{ number_format($stats['repeat_pending']) }} pending · {{ number_format($stats['repeat_completed']) }} completed</small>
+            </div>
+            <div class="tracking-tile">
+                <span class="tracking-label">Awaiting reply</span>
+                <strong>{{ number_format($stats['awaiting']) }}</strong>
+                <small>contacts with at least one email sent</small>
+            </div>
+            <div class="tracking-tile">
+                <span class="tracking-label">Unsubscribed</span>
+                <strong>{{ number_format($stats['unsubscribed']) }}</strong>
+                <small>excluded from future campaign emails</small>
+            </div>
+        </div>
+    </x-panel>
 
     @if ($stats['sent'] > 0 || $recentResponses->isNotEmpty())
         <x-panel title="Recent responses" description="Who replied and what they said." flush class="section-spaced">
@@ -232,7 +283,8 @@
                                 <tr>
                                     <th>Contact</th>
                                     <th>Status</th>
-                                    <th>Last contact</th>
+                                    <th>Engagement</th>
+                                    <th class="numeric">Emails</th>
                                     <th>Next email</th>
                                     <th class="row-actions">Actions</th>
                                 </tr>
@@ -250,7 +302,26 @@
                                             </div>
                                         </td>
                                         <td><x-status-pill :tone="$member->statusTone()" :label="$member->statusLabel()" /></td>
-                                        <td class="numeric">{{ $member->last_contacted_at?->diffForHumans(short: true) ?? 'Not contacted' }}</td>
+                                        <td>
+                                            <span class="tracking-flags">
+                                                @if ($member->opened_messages_count > 0)
+                                                    <span class="badge badge-blue" title="{{ number_format($member->opened_messages_count) }} {{ Str::plural('email', $member->opened_messages_count) }} opened">Opened</span>
+                                                @endif
+                                                @if ($member->clicked_messages_count > 0)
+                                                    <span class="badge badge-teal" title="{{ number_format($member->clicked_messages_count) }} {{ Str::plural('email', $member->clicked_messages_count) }} clicked">Clicked</span>
+                                                @endif
+                                                @if ($member->reply_messages_count > 0)
+                                                    <span class="badge badge-amber">{{ number_format($member->reply_messages_count) }} {{ Str::plural('reply', $member->reply_messages_count) }}</span>
+                                                @endif
+                                                @if ($member->opened_messages_count === 0 && $member->clicked_messages_count === 0 && $member->reply_messages_count === 0)
+                                                    <span class="muted-small">—</span>
+                                                @endif
+                                            </span>
+                                        </td>
+                                        <td class="numeric">
+                                            {{ number_format($member->sent_messages_count) }}
+                                            <small>{{ $member->follow_up_count > 0 ? $member->follow_up_count.' '.Str::plural('repeat', $member->follow_up_count) : 'initial only' }}</small>
+                                        </td>
                                         <td class="numeric mobile-show">
                                             <span class="mobile-label">Next email</span>
                                             @if ($member->responded_at)

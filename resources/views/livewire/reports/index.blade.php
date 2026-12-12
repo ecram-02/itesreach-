@@ -71,8 +71,8 @@
                         <tr>
                             <th>Campaign</th>
                             <th>Status</th>
-                            <th class="numeric">Recipients</th>
                             <th class="numeric">Sent</th>
+                            <th>Engagement</th>
                             <th class="numeric">Replied</th>
                             <th class="numeric">Awaiting</th>
                             <th>Next email</th>
@@ -85,14 +85,22 @@
                                 <td>
                                     <a href="{{ route('campaigns.show', $row['campaign_id']) }}" class="cell-title record-link">{{ $row['name'] }}</a>
                                     <small class="cell-subtitle">{{ $row['subject'] }}</small>
-                                    <small class="cell-subtitle">
-                                        Created by {{ $row['created_by'] ?? 'Unknown' }}
-                                        · {{ $row['created_at']?->timezone($timezone)->format('j M Y') }}
-                                    </small>
                                 </td>
                                 <td><x-status-pill :tone="$row['status_tone']" :label="$row['status']" /></td>
-                                <td class="numeric"><span class="mobile-label">Recipients</span>{{ number_format($row['recipients']) }}</td>
                                 <td class="numeric"><span class="mobile-label">Sent</span>{{ number_format($row['sent']) }}</td>
+                                <td>
+                                    <span class="tracking-flags">
+                                        @if ($row['sent'] > 0)
+                                            <span class="badge badge-blue">{{ number_format($row['opened']) }} opened</span>
+                                            <span class="badge badge-teal">{{ number_format($row['clicked']) }} clicked</span>
+                                            @if ($row['bounced'] > 0)
+                                                <span class="badge badge-red">{{ number_format($row['bounced']) }} bounced</span>
+                                            @endif
+                                        @else
+                                            <span class="muted-small">Not sent</span>
+                                        @endif
+                                    </span>
+                                </td>
                                 <td class="numeric">
                                     <span class="mobile-label">Replied</span>
                                     {{ number_format($row['responded']) }}

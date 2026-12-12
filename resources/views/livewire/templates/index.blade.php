@@ -60,12 +60,12 @@
                     <tbody>
                         @foreach ($templates as $template)
                             <tr wire:key="template-{{ $template->id }}">
-                                <td>
+                                <td style="max-width: 230px;">
                                     <span class="cell-title">{{ $template->name }}</span>
                                     <small>{{ Str::limit(strip_tags((string) $template->body_html), 90) }}</small>
                                 </td>
                                 <td><span class="badge">{{ $template->typeLabel() }}</span></td>
-                                <td class="cell-truncate" style="max-width: 260px;">{{ $template->subject }}</td>
+                                <td class="cell-truncate" style="max-width: 200px;">{{ $template->subject }}</td>
                                 <td class="numeric">{{ number_format($template->campaigns_count) }}</td>
                                 <td class="mobile-show"><x-status-pill tone="{{ $template->is_active ? 'success' : 'muted' }}" :label="$template->is_active ? 'Active' : 'Inactive'" /></td>
                                 <td class="numeric">{{ $template->updated_at?->diffForHumans(short: true) }}</td>

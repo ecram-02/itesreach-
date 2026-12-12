@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\DailyReport;
+use App\Models\EmailMessage;
+use App\Models\ScheduledFollowUp;
 use App\Models\WeeklyReport;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
@@ -56,6 +58,9 @@ class ReportExportController extends Controller
             ->with([
                 'contact:id,first_name,last_name,email,position',
                 'messages' => fn ($query) => $query->incoming()->orderByDesc('received_at'),
+                'scheduledFollowUps' => fn ($query) => $query
+                    ->where('status', ScheduledFollowUp::STATUS_PENDING)
+                    ->orderBy('scheduled_for'),
             ])
             ->orderBy('id')
             ->get()
@@ -86,18 +91,25 @@ class ReportExportController extends Controller
                     'last_reply_at' => $lastReply?->received_at,
                     'last_reply_text' => $lastReply?->responseText(600),
                     'reply_count' => $member->messages->count(),
+                    'next_send_at' => $member->scheduledFollowUps->first()?->scheduled_for,
                 ];
             })
             ->sortByDesc(fn (array $row) => $row['responded'])
             ->values();
 
+        $outgoing = $campaign->messages()->outgoing()->successful();
+
         $summary = [
             'recipients' => $recipients->count(),
+            'delivered' => (clone $outgoing)->count(),
+            'opened' => (clone $outgoing)->where('open_count', '>', 0)->count(),
+            'clicked' => (clone $outgoing)->where('click_count', '>', 0)->count(),
             'responded' => $recipients->where('responded', true)->count(),
             'no_response' => $recipients->where('status', 'No response')->count(),
             'not_sent' => $recipients->where('status', 'Not sent yet')->count(),
             'bounced' => $recipients->whereIn('status', ['Bounced', 'Failed'])->count(),
             'unsubscribed' => $recipients->where('status', 'Unsubscribed')->count(),
+            'repeat_sent' => $campaign->messages()->outgoing()->where('kind', EmailMessage::KIND_FOLLOW_UP)->successful()->count(),
         ];
 
         app(AuditLogger::class)->log('campaign.report_exported', $campaign, newValues: [
@@ -109,7 +121,7 @@ class ReportExportController extends Controller
 
         $nextSend = $campaign->scheduledFollowUps()
             ->with('contact:id,first_name,last_name')
-            ->where('status', \App\Models\ScheduledFollowUp::STATUS_PENDING)
+            ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->orderBy('scheduled_for')
             ->first();
 
