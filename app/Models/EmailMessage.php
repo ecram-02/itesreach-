@@ -241,10 +241,6 @@ class EmailMessage extends Model
 
         $text = trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $clean)) ?? '');
 
-        if ($text === '') {
-            $text = trim(preg_replace('/\s+/', ' ', strip_tags($raw)) ?? '');
-        }
-
         return $limit === null ? $text : Str::limit($text, $limit);
     }
 }

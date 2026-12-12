@@ -492,6 +492,33 @@ class OutreachSafetyTest extends TestCase
             ->assertSee('Please open this reply for review.');
     }
 
+    public function test_contact_conversation_shows_only_the_actual_reply_text(): void
+    {
+        $admin = $this->admin();
+        [$campaign, $contact, $account, , $member] = $this->campaignContext(owner: $admin);
+
+        EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+            'subject' => 'Re: Contact conversation cleanup',
+            'body_text' => "Thanks, noted.\n\nOn Friday, December 11, 2026 10:19 CAT, Ecram Mnthali <emnthali@itesmw.com> wrote:\nQuoted history that should stay hidden.",
+            'from_email' => $contact->email,
+            'to_email' => $account->email,
+            'received_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('contacts.show', $contact))
+            ->assertOk()
+            ->assertSee('Thanks, noted.')
+            ->assertDontSee('Quoted history that should stay hidden.');
+    }
+
     public function test_tracking_pixel_requires_a_valid_signature(): void
     {
         [$campaign, $contact, $account, , $member] = $this->campaignContext();

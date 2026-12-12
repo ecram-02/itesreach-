@@ -107,7 +107,11 @@
                                 </div>
                                 <div class="message-body">
                                     <strong style="display:block; margin-bottom:6px;">{{ $message->displaySubject() }}</strong>
-                                    {!! \Illuminate\Support\Str::limit(strip_tags((string) ($message->body_html ?: $message->body_text)), 420) !!}
+                                    @if ($message->isIncoming())
+                                        {!! nl2br(e($message->responseText(600) ?: 'No readable reply text was found.')) !!}
+                                    @else
+                                        {!! \Illuminate\Support\Str::limit(strip_tags((string) ($message->body_html ?: $message->body_text)), 420) !!}
+                                    @endif
                                     @if ($message->needs_review)
                                         <p style="margin:8px 0 0;"><x-status-pill tone="warning" label="Needs review" /></p>
                                     @endif

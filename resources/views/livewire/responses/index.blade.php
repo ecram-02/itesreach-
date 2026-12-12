@@ -153,7 +153,7 @@
                     <span class="message-meta">{{ $reviewing->from_email }}</span>
                 </div>
                 <div class="message-body">
-                    {!! nl2br(e($reviewing->responseText() ?: (string) ($reviewing->body_text ?: strip_tags((string) $reviewing->body_html)))) !!}
+                    {!! nl2br(e($reviewing->responseText() ?: 'No readable reply text was found.')) !!}
                 </div>
             </div>
 
