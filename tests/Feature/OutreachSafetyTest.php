@@ -38,6 +38,14 @@ class OutreachSafetyTest extends TestCase
         $this->seed();
     }
 
+    public function test_default_repeat_rule_reuses_the_campaign_message(): void
+    {
+        $rule = FollowUpRule::query()->where('is_default', true)->with('steps')->firstOrFail();
+
+        $this->assertCount(3, $rule->steps);
+        $this->assertTrue($rule->steps->every(fn ($step) => $step->email_template_id === null));
+    }
+
     public function test_weekly_report_covers_monday_to_friday_cutoff_and_creates_versions(): void
     {
         $service = app(ReportService::class);

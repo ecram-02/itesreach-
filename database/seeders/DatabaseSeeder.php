@@ -33,8 +33,8 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedSettings();
-        $templates = $this->seedTemplates();
-        $this->seedFollowUpRule($templates);
+        $this->seedTemplates();
+        $this->seedFollowUpRule();
         $this->seedAdministrator();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -144,10 +144,7 @@ class DatabaseSeeder extends Seeder
         return $seeded;
     }
 
-    /**
-     * @param  array<string, EmailTemplate>  $templates
-     */
-    private function seedFollowUpRule(array $templates): void
+    private function seedFollowUpRule(): void
     {
         $rule = FollowUpRule::query()->firstOrCreate(
             ['name' => 'Standard three-step repeat schedule'],
@@ -164,9 +161,9 @@ class DatabaseSeeder extends Seeder
         );
 
         $steps = [
-            1 => ['delay_days' => 3, 'email_template_id' => $templates['first']->id],
-            2 => ['delay_days' => 4, 'email_template_id' => $templates['second']->id],
-            3 => ['delay_days' => 7, 'email_template_id' => $templates['final']->id],
+            1 => ['delay_days' => 3, 'email_template_id' => null],
+            2 => ['delay_days' => 4, 'email_template_id' => null],
+            3 => ['delay_days' => 7, 'email_template_id' => null],
         ];
 
         foreach ($steps as $sequence => $step) {
