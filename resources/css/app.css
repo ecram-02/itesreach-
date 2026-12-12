@@ -415,6 +415,9 @@ img, svg { max-width: 100%; }
 .page-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .section-spaced { margin-top: 20px; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, .75fr); gap: 18px; align-items: start; }
+.campaign-detail-grid { align-items: stretch; }
+.campaign-audience-panel { display: flex; flex: 1 1 auto; flex-direction: column; }
+.campaign-audience-panel .pagination-wrapper { margin-top: auto; }
 .grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .grid-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }

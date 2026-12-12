@@ -165,7 +165,7 @@ class PageSmokeTest extends TestCase
             ->assertOk();
     }
 
-    public function test_campaign_audience_shows_six_recipients_per_page(): void
+    public function test_campaign_audience_shows_four_recipients_per_page(): void
     {
         $admin = User::factory()->create(['is_active' => true]);
         $admin->assignRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
@@ -216,8 +216,8 @@ class PageSmokeTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(\App\Livewire\Campaigns\Show::class, ['campaign' => $campaign])
-            ->assertViewHas('recipients', fn ($recipients) => $recipients->perPage() === 6
-                && $recipients->count() === 6
+            ->assertViewHas('recipients', fn ($recipients) => $recipients->perPage() === 4
+                && $recipients->count() === 4
                 && $recipients->total() === 7);
     }
 }

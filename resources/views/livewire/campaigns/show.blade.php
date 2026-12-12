@@ -286,9 +286,9 @@
     </x-panel>
     @endif
 
-    <div class="content-grid">
+    <div class="content-grid campaign-detail-grid">
         <div class="stack">
-            <x-panel title="Audience" description="Contacts receiving this campaign. Recipients with sent email cannot be removed." flush>
+            <x-panel title="Audience" description="Contacts receiving this campaign. Recipients with sent email cannot be removed." flush class="campaign-audience-panel">
                 <x-slot:actions>
                     @if ($canManageRecipients)
                         <button type="button" class="button button-primary button-small" wire:click="openRecipients">
