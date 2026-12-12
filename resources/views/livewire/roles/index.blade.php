@@ -38,13 +38,13 @@
                     <tr><th>Group</th><th>Permissions</th></tr>
                 </thead>
                 <tbody>
-                    @foreach ($groups as $group => $permissions)
+                    @foreach ($groups as $group => $groupPermissionList)
                         <tr>
                             <td style="vertical-align: top; white-space: nowrap;"><span class="cell-title">{{ $group }}</span></td>
                             <td class="mobile-show">
                                 <span class="mobile-label">Permissions</span>
                                 <div class="permission-tags">
-                                    @foreach ($permissions as $key => $label)
+                                    @foreach ($groupPermissionList as $key => $label)
                                         <span class="badge" title="{{ $key }}">{{ $label }}</span>
                                     @endforeach
                                 </div>

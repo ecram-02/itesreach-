@@ -5,6 +5,7 @@ namespace App\Livewire\Roles;
 use App\Services\AuditLogger;
 use App\Support\Access\PermissionCatalogue;
 use App\Support\Access\RoleCatalogue;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -62,9 +63,14 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('roles.manage'), 403);
 
+        $this->permissions = array_values(array_intersect(
+            $this->permissions,
+            array_keys(PermissionCatalogue::all()),
+        ));
+
         $validated = $this->validate([
             'permissions' => ['array'],
-            'permissions.*' => ['string', \Illuminate\Validation\Rule::in(array_keys(PermissionCatalogue::all()))],
+            'permissions.*' => ['string', Rule::in(array_keys(PermissionCatalogue::all()))],
         ]);
 
         if ($this->selected === RoleCatalogue::SYSTEM_ADMINISTRATOR) {
@@ -92,7 +98,12 @@ class Index extends Component
         $role = Role::query()->where('name', $roleName)->where('guard_name', 'web')->first();
 
         $this->permissions = $role
-            ? $role->permissions->pluck('name')->sort()->values()->all()
+            ? $role->permissions
+                ->pluck('name')
+                ->filter(fn (string $name): bool => array_key_exists($name, PermissionCatalogue::all()))
+                ->sort()
+                ->values()
+                ->all()
             : RoleCatalogue::permissions()[$roleName] ?? [];
     }
 
