@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Campaign extends Model
 {
@@ -37,11 +38,46 @@ class Campaign extends Model
             if ($campaign->created_by_id === null && auth()->check()) {
                 $campaign->created_by_id = auth()->id();
             }
+
+            if (blank($campaign->slug)) {
+                $campaign->slug = static::uniqueSlug((string) $campaign->name);
+            }
         });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    public static function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'campaign';
+
+        if (ctype_digit($base)) {
+            $base = 'campaign-'.$base;
+        }
+
+        if ($base === 'create') {
+            $base = 'create-campaign';
+        }
+
+        $slug = $base;
+        $suffix = 2;
+
+        while (static::query()
+            ->where('slug', $slug)
+            ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->exists()) {
+            $slug = $base.'-'.$suffix++;
+        }
+
+        return $slug;
     }
 
     protected $fillable = [
         'name',
+        'slug',
         'description',
         'objective',
         'email_account_id',

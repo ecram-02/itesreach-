@@ -1006,6 +1006,24 @@ img, svg { max-width: 100%; }
 .response-carousel-dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 99px; background: #dbe3ed; cursor: pointer; transition: width .24s ease, background .24s ease; }
 .response-carousel-dot.is-active { width: 17px; background: var(--blue); }
 
+.campaign-response-carousel { padding: 14px; }
+.campaign-response-track { display: grid; }
+.campaign-response-slide {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(16px) scale(.995);
+    transition: opacity .42s ease, transform .42s cubic-bezier(.22, .61, .36, 1), border-color .15s ease, box-shadow .15s ease;
+}
+.campaign-response-slide.is-active { opacity: 1; pointer-events: auto; transform: none; }
+.campaign-response-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 11px; border-top: 1px solid #f0f3f7; }
+.campaign-response-count { color: #93a0b0; font-size: 9px; font-variant-numeric: tabular-nums; }
+.campaign-response-count strong { color: var(--ink); font-weight: 650; }
+.campaign-response-nav { display: flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) {
+    .campaign-response-slide { transition: none; }
+}
+
 .response-popup-layer { position: fixed; right: 20px; bottom: 20px; z-index: 115; width: min(360px, calc(100% - 40px)); pointer-events: none; }
 .response-popup {
     position: relative;

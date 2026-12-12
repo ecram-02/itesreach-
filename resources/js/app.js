@@ -249,6 +249,53 @@ window.responsePulse = (userId, initialCount = 0) => ({
     },
 });
 
+window.campaignResponseCarousel = (initialCount = 0) => ({
+    active: 0,
+    count: initialCount,
+    paused: false,
+    timer: null,
+
+    init() {
+        this.start();
+    },
+
+    start() {
+        this.stop();
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (this.count < 2) return;
+
+        this.timer = window.setInterval(() => {
+            if (! this.paused) this.next();
+        }, 6000);
+    },
+
+    stop() {
+        if (this.timer) window.clearInterval(this.timer);
+        this.timer = null;
+    },
+
+    next() {
+        if (! this.count) return;
+        this.active = (this.active + 1) % this.count;
+    },
+
+    previous() {
+        if (! this.count) return;
+        this.active = (this.active - 1 + this.count) % this.count;
+    },
+
+    go(index) {
+        if (! this.count) return;
+        this.active = index % this.count;
+        this.start();
+    },
+
+    destroy() {
+        this.stop();
+    },
+});
+
 const MOBILE_QUERY = '(max-width: 760px)';
 
 const normalizeDataTable = (table) => {

@@ -143,10 +143,11 @@ class ReportService
                     ->orWhereHas('messages', fn ($message) => $message->whereBetween('received_at', [$startUtc, $endUtc]));
             })
             ->orderByDesc('sent_count')
-            ->get(['id', 'name', 'status', 'subject']);
+            ->get(['id', 'slug', 'name', 'status', 'subject']);
 
         $campaignRows = $campaigns->map(fn (Campaign $campaign) => [
             'campaign_id' => $campaign->id,
+            'slug' => $campaign->slug,
             'name' => $campaign->name,
             'status' => $campaign->statusLabel(),
             'sent' => (int) $campaign->sent_count,
@@ -214,7 +215,7 @@ class ReportService
             ])
             ->orderByDesc('updated_at')
             ->limit($limit)
-            ->get(['id', 'name', 'subject', 'status', 'created_by_id', 'created_at', 'launched_at', 'updated_at']);
+            ->get(['id', 'slug', 'name', 'subject', 'status', 'created_by_id', 'created_at', 'launched_at', 'updated_at']);
 
         $nextSends = ScheduledFollowUp::query()
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
@@ -230,6 +231,7 @@ class ReportService
 
             return [
                 'campaign_id' => $campaign->id,
+                'slug' => $campaign->slug,
                 'name' => $campaign->name,
                 'subject' => $campaign->subject,
                 'created_by' => $campaign->creator?->name,

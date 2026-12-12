@@ -83,7 +83,7 @@
                         @foreach ($liveCampaigns as $row)
                             <tr wire:key="live-campaign-{{ $row['campaign_id'] }}">
                                 <td>
-                                    <a href="{{ route('campaigns.show', $row['campaign_id']) }}" class="cell-title record-link">{{ $row['name'] }}</a>
+                                    <a href="{{ route('campaigns.show', $row['slug']) }}" class="cell-title record-link">{{ $row['name'] }}</a>
                                     <small class="cell-subtitle">{{ $row['subject'] }}</small>
                                 </td>
                                 <td><x-status-pill :tone="$row['status_tone']" :label="$row['status']" /></td>
@@ -113,8 +113,8 @@
                                 </td>
                                 <td class="row-actions">
                                     <div class="action-group" style="justify-content: flex-end;">
-                                        <a href="{{ route('campaigns.show', $row['campaign_id']) }}" class="button button-ghost button-small">Open</a>
-                                        <a href="{{ route('reports.campaign.pdf', $row['campaign_id']) }}" class="button button-ghost button-small button-icon" aria-label="Download PDF report for {{ $row['name'] }}">
+                                        <a href="{{ route('campaigns.show', $row['slug']) }}" class="button button-ghost button-small">Open</a>
+                                        <a href="{{ route('reports.campaign.pdf', $row['slug']) }}" class="button button-ghost button-small button-icon" aria-label="Download PDF report for {{ $row['name'] }}">
                                             <x-icon name="download" :size="13" />
                                         </a>
                                     </div>

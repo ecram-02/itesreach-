@@ -103,4 +103,63 @@ class PageSmokeTest extends TestCase
                 ->assertSee('aria-label="Breadcrumb"', false);
         }
     }
+
+    public function test_campaign_urls_use_slugs_and_legacy_ids_redirect(): void
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+
+        $account = EmailAccount::query()->create([
+            'user_id' => $admin->id,
+            'name' => 'Slug mailbox',
+            'email' => 'slug@example.test',
+            'from_name' => 'Slug Test',
+            'smtp_host' => 'smtp.example.test',
+            'smtp_username' => 'slug@example.test',
+            'smtp_password' => 'secret',
+            'imap_host' => 'imap.example.test',
+            'imap_username' => 'slug@example.test',
+            'imap_password' => 'secret',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $create = fn (string $name) => Campaign::query()->create([
+            'name' => $name,
+            'email_account_id' => $account->id,
+            'owner_id' => $admin->id,
+            'subject' => 'Slug routing',
+            'status' => Campaign::STATUS_DRAFT,
+            'follow_up_enabled' => false,
+            'sending_window_start' => '08:00',
+            'sending_window_end' => '17:00',
+            'timezone' => 'Africa/Blantyre',
+        ]);
+
+        $campaign = $create('School Management System – Test 01');
+        $duplicate = $create('School Management System – Test 01');
+        $numeric = $create('2026');
+        $reserved = $create('Create');
+
+        $this->assertSame('school-management-system-test-01', $campaign->slug);
+        $this->assertSame('school-management-system-test-01-2', $duplicate->slug);
+        $this->assertSame('campaign-2026', $numeric->slug);
+        $this->assertSame('create-campaign', $reserved->slug);
+
+        $this->actingAs($admin)
+            ->get('/campaigns/'.$campaign->id)
+            ->assertRedirect(route('campaigns.show', $campaign));
+
+        $this->actingAs($admin)
+            ->get('/campaigns/'.$campaign->id.'/edit')
+            ->assertRedirect(route('campaigns.edit', $campaign));
+
+        $this->actingAs($admin)
+            ->get(route('campaigns.show', $campaign))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('campaigns.show', $numeric))
+            ->assertOk();
+    }
 }

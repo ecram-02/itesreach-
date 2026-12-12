@@ -211,29 +211,76 @@
                 description="Replies detected in the sending mailbox will appear here with the responder and their message."
             />
         @else
-            <div class="response-feed">
-                @foreach ($recentResponses as $reply)
-                    <article class="response-card" wire:key="campaign-response-{{ $reply->id }}">
-                        <div class="response-card-head">
-                            <div class="response-person">
-                                <span class="avatar">{{ $reply->contact?->initials() ?? 'R' }}</span>
-                                <div class="response-person-copy">
-                                    <strong>{{ $reply->contact?->full_name ?? $reply->from_name ?? $reply->from_email }}</strong>
-                                    <small>{{ $reply->from_email }}</small>
-                                    <div class="response-context">
-                                        <x-status-pill tone="success" label="Responded" />
-                                        <span class="muted-small">{{ $reply->displaySubject() }}</span>
+            <div
+                class="campaign-response-carousel"
+                x-data="campaignResponseCarousel({{ $recentResponses->count() }})"
+                x-cloak
+                x-on:mouseenter="paused = true"
+                x-on:mouseleave="paused = false"
+                x-on:focusin="paused = true"
+                x-on:focusout="paused = false"
+                aria-roledescription="carousel"
+                aria-label="Recent responses"
+            >
+                <div class="campaign-response-track">
+                    @foreach ($recentResponses as $reply)
+                        <article
+                            class="response-card campaign-response-slide"
+                            wire:key="campaign-response-{{ $reply->id }}"
+                            x-bind:class="active === {{ $loop->index }} ? 'is-active' : ''"
+                            x-bind:inert="active !== {{ $loop->index }} ? '' : null"
+                            x-bind:aria-hidden="active !== {{ $loop->index }} ? 'true' : 'false'"
+                            aria-roledescription="slide"
+                            aria-label="Response {{ $loop->iteration }} of {{ $recentResponses->count() }}"
+                        >
+                            <div class="response-card-head">
+                                <div class="response-person">
+                                    <span class="avatar">{{ $reply->contact?->initials() ?? 'R' }}</span>
+                                    <div class="response-person-copy">
+                                        <strong>{{ $reply->contact?->full_name ?? $reply->from_name ?? $reply->from_email }}</strong>
+                                        <small>{{ $reply->from_email }}</small>
+                                        <div class="response-context">
+                                            <x-status-pill tone="success" label="Responded" />
+                                            <span class="muted-small">{{ $reply->displaySubject() }}</span>
+                                        </div>
                                     </div>
                                 </div>
+                                <div class="response-when">
+                                    {{ ($reply->received_at ?? $reply->created_at)?->format('j M Y') }}<br>
+                                    {{ ($reply->received_at ?? $reply->created_at)?->format('H:i') }}
+                                </div>
                             </div>
-                            <div class="response-when">
-                                {{ ($reply->received_at ?? $reply->created_at)?->format('j M Y') }}<br>
-                                {{ ($reply->received_at ?? $reply->created_at)?->format('H:i') }}
-                            </div>
+                            <blockquote class="response-quote">{{ $reply->responseText(420) ?: 'No readable text was found in this reply.' }}</blockquote>
+                        </article>
+                    @endforeach
+                </div>
+
+                @if ($recentResponses->count() > 1)
+                    <div class="campaign-response-controls">
+                        <span class="campaign-response-count"><strong x-text="active + 1"></strong> of {{ $recentResponses->count() }}</span>
+
+                        <div class="response-carousel-dots" role="tablist" aria-label="Choose response">
+                            @foreach ($recentResponses as $reply)
+                                <button
+                                    type="button"
+                                    class="response-carousel-dot"
+                                    x-bind:class="active === {{ $loop->index }} ? 'is-active' : ''"
+                                    x-on:click="go({{ $loop->index }})"
+                                    aria-label="Show response {{ $loop->iteration }}"
+                                ></button>
+                            @endforeach
                         </div>
-                        <blockquote class="response-quote">{{ $reply->responseText(420) ?: 'No readable text was found in this reply.' }}</blockquote>
-                    </article>
-                @endforeach
+
+                        <div class="campaign-response-nav">
+                            <button type="button" class="response-carousel-nav" x-on:click="previous()" aria-label="Previous response">
+                                <x-icon name="chevron-left" :size="14" />
+                            </button>
+                            <button type="button" class="response-carousel-nav" x-on:click="next()" aria-label="Next response">
+                                <x-icon name="chevron-right" :size="14" />
+                            </button>
+                        </div>
+                    </div>
+                @endif
             </div>
         @endif
     </x-panel>

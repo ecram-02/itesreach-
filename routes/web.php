@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\UnsubscribeController;
+use App\Models\Campaign;
 use App\Livewire\Analytics;
 use App\Livewire\Audit;
 use App\Livewire\Auth\ForgotPassword;
@@ -55,7 +56,17 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('campaigns')->name('campaigns.')->group(function () {
         Route::get('/', Campaigns\Index::class)->name('index');
         Route::get('/create', Campaigns\Form::class)->name('create');
+
+        Route::get('/{campaignId}', function (string $campaignId) {
+            return redirect()->route('campaigns.show', Campaign::query()->findOrFail($campaignId));
+        })->whereNumber('campaignId');
+
         Route::get('/{campaign}', Campaigns\Show::class)->name('show');
+
+        Route::get('/{campaignId}/edit', function (string $campaignId) {
+            return redirect()->route('campaigns.edit', Campaign::query()->findOrFail($campaignId));
+        })->whereNumber('campaignId');
+
         Route::get('/{campaign}/edit', Campaigns\Form::class)->name('edit');
     });
 
