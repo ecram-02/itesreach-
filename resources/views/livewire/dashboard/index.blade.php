@@ -218,7 +218,7 @@
         </x-panel>
     </div>
 
-    <div class="content-grid section-spaced">
+    <div class="content-grid dashboard-recent-grid section-spaced">
         <x-panel title="Recent campaigns" description="The campaigns your team has worked on most recently." flush>
             <x-slot:actions>
                 <a href="{{ route('campaigns.index') }}" class="button button-secondary button-small">All campaigns</a>

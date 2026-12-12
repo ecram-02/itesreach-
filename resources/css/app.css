@@ -930,6 +930,9 @@ img, svg { max-width: 100%; }
 .dashboard-stat-grid .stat-caption { font-size: 9.5px; }
 .dashboard-main-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, .8fr); gap: 18px; align-items: stretch; margin-top: 18px; }
 .dashboard-side-stack { display: flex; flex-direction: column; gap: 18px; }
+.dashboard-recent-grid { align-items: stretch; }
+.dashboard-recent-grid > .panel { display: flex; flex-direction: column; }
+.dashboard-recent-grid > .panel .table-wrap { flex: 1 1 auto; }
 .dashboard-analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 .analytics-panel { min-width: 0; }
 .analytics-panel .panel-body { padding: 4px 18px 14px; }
