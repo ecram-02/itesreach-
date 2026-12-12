@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailAccount;
 use App\Models\User;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PageSmokeTest extends TestCase
@@ -161,5 +163,61 @@ class PageSmokeTest extends TestCase
         $this->actingAs($admin)
             ->get(route('campaigns.show', $numeric))
             ->assertOk();
+    }
+
+    public function test_campaign_audience_shows_six_recipients_per_page(): void
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->assignRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+
+        $account = EmailAccount::query()->create([
+            'user_id' => $admin->id,
+            'name' => 'Audience mailbox',
+            'email' => 'audience@example.test',
+            'from_name' => 'Audience Test',
+            'smtp_host' => 'smtp.example.test',
+            'smtp_username' => 'audience@example.test',
+            'smtp_password' => 'secret',
+            'imap_host' => 'imap.example.test',
+            'imap_username' => 'audience@example.test',
+            'imap_password' => 'secret',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $campaign = Campaign::query()->create([
+            'name' => 'Audience pagination campaign',
+            'email_account_id' => $account->id,
+            'owner_id' => $admin->id,
+            'subject' => 'Audience pagination',
+            'status' => Campaign::STATUS_ACTIVE,
+            'follow_up_enabled' => false,
+            'sending_window_start' => '08:00',
+            'sending_window_end' => '17:00',
+            'timezone' => 'Africa/Blantyre',
+        ]);
+
+        foreach (range(1, 7) as $index) {
+            $contact = Contact::query()->create([
+                'first_name' => 'Recipient',
+                'last_name' => (string) $index,
+                'email' => 'recipient'.$index.'@example.test',
+                'assigned_officer_id' => $admin->id,
+            ]);
+
+            CampaignContact::query()->create([
+                'campaign_id' => $campaign->id,
+                'contact_id' => $contact->id,
+                'assigned_officer_id' => $admin->id,
+                'status' => CampaignContact::STATUS_PENDING,
+            ]);
+        }
+
+        $this->actingAs($admin);
+
+        Livewire::test(\App\Livewire\Campaigns\Show::class, ['campaign' => $campaign])
+            ->assertViewHas('recipients', fn ($recipients) => $recipients->perPage() === 6
+                && $recipients->count() === 6
+                && $recipients->total() === 7);
     }
 }

@@ -612,6 +612,10 @@ img, svg { max-width: 100%; }
 .data-table .row-number-cell { width: 42px; padding-left: 18px; padding-right: 4px; color: #94a3b8; font-size: 10.5px; font-weight: 650; text-align: left; font-variant-numeric: tabular-nums; }
 .data-table .row-number-header { color: #8391a5; }
 .data-table .empty-row td { padding: 0; background: #fff; }
+.campaign-audience-table th,
+.campaign-audience-table td { padding-left: 12px; padding-right: 12px; }
+.campaign-audience-table .row-number-header,
+.campaign-audience-table .row-number-cell { padding-left: 14px; padding-right: 2px; }
 .table-actions { position: relative; display: inline-block; }
 .table-actions > summary { display: none; }
 .table-actions > .table-actions-menu { display: flex !important; align-items: center; justify-content: flex-end; gap: 5px; }
@@ -1494,6 +1498,7 @@ img, svg { max-width: 100%; }
 .pagination-wrapper nav { display: flex; }
 .pagination-wrapper nav > div:first-child { display: none; }
 .pagination-wrapper nav > div:last-child { display: flex; }
+.pagination-wrapper nav > div:last-child > div:first-child { display: none; }
 .pagination-wrapper .relative.inline-flex { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: #55677e; font-size: 9px; }
 .pagination-wrapper .relative.inline-flex:hover { border-color: #93c5fd; color: var(--blue); }
 .pagination-wrapper .relative.inline-flex[aria-current="page"] { border-color: var(--blue); background: var(--blue); color: #fff; }

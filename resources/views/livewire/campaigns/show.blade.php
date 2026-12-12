@@ -325,7 +325,7 @@
                     </x-empty-state>
                 @else
                     <div class="table-wrap">
-                        <table class="data-table">
+                        <table class="data-table campaign-audience-table">
                             <thead>
                                 <tr>
                                     <th>Contact</th>

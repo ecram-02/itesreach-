@@ -238,7 +238,7 @@ class Show extends Component
                     ->orWhere('email', 'like', $term));
             })
             ->orderBy('id')
-            ->paginate(10, pageName: 'recipientsPage');
+            ->paginate(6, pageName: 'recipientsPage');
 
         $existingIds = $this->campaign->campaignContacts()->pluck('contact_id');
 
