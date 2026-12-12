@@ -447,6 +447,38 @@ class OutreachSafetyTest extends TestCase
         $this->assertSame(1, $message->fresh()->open_count);
     }
 
+    public function test_tracked_link_redirects_and_records_a_click(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $message = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_SENT,
+            'tracking_enabled' => true,
+            'tracking_token' => 'click-'.uniqid(),
+        ]);
+
+        $encoded = rtrim(strtr(base64_encode('https://example.test/offer'), '+/', '-_'), '=');
+
+        $signed = \Illuminate\Support\Facades\URL::signedRoute('tracking.click', [
+            'message' => $message->tracking_token,
+            'url' => $encoded,
+        ]);
+
+        $this->get($signed)->assertRedirect('https://example.test/offer');
+        $this->assertSame(1, $message->fresh()->click_count);
+        $this->assertNotNull($message->fresh()->clicked_at);
+        $this->assertDatabaseHas('email_events', [
+            'email_message_id' => $message->id,
+            'type' => 'clicked',
+        ]);
+    }
+
     public function test_guests_are_redirected_from_application_pages(): void
     {
         $this->get('/campaigns')->assertRedirect('/login');
