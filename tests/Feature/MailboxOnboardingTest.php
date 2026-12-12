@@ -69,6 +69,22 @@ class MailboxOnboardingTest extends TestCase
             ->assertOk();
     }
 
+    public function test_opening_webmail_advances_the_page_to_the_identity_form(): void
+    {
+        $this->configureMailServer();
+
+        $officer = $this->officer();
+
+        Livewire::actingAs($officer)
+            ->test(EmailAccountsIndex::class)
+            ->assertSet('showWebmailGuide', true)
+            ->assertSee('setup form will already be open')
+            ->call('openWebmailSetup')
+            ->assertSet('showWebmailGuide', false)
+            ->assertSet('showForm', true)
+            ->assertSet('email', 'officer@itesmw.com');
+    }
+
     public function test_administrators_can_upload_and_remove_guide_images(): void
     {
         Storage::fake('public');

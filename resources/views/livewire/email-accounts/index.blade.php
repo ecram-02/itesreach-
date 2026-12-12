@@ -8,7 +8,8 @@
     >
         <x-slot:actions>
             @if ($webmailUrl)
-                <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-secondary">
+                <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-secondary"
+                    @if (! $canManageServer) x-on:click="setTimeout(() => $wire.openWebmailSetup(), 800)" @endif>
                     <x-icon name="external-link" :size="14" />
                     Open webmail
                 </a>
@@ -209,6 +210,10 @@
                     </li>
                 </ol>
 
+                <p class="muted-small" style="margin: 0 0 2px;">
+                    Opening webmail keeps this page ready. When you return with your app password, the setup form will already be open for you to paste it.
+                </p>
+
                 <div class="alert alert-info" style="margin: 0;">
                     <x-icon name="info" :size="14" />
                     <div>If your mail provider does not offer app passwords, use your normal mailbox password. It is encrypted and never shown again.</div>
@@ -365,12 +370,13 @@
 
             @if ($showWebmailGuide && ! $editing)
                 @if ($webmailUrl)
-                    <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary">
+                    <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary"
+                        x-on:click="setTimeout(() => $wire.openWebmailSetup(), 800)">
                         <x-icon name="external-link" :size="14" />
                         Open webmail
                     </a>
                 @endif
-                <button type="button" class="button button-primary" wire:click="continueToIdentityForm">
+                <button type="button" class="button button-secondary" wire:click="continueToIdentityForm">
                     <x-icon name="check" :size="14" />
                     I have my app password
                 </button>

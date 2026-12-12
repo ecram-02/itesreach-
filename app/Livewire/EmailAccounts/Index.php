@@ -166,6 +166,24 @@ class Index extends Component
         $this->showWebmailGuide = false;
     }
 
+    /**
+     * Keep the setup form ready for a colleague who leaves to create an app
+     * password in webmail. The link still opens webmail in a new tab; this
+     * method only advances the page underneath it.
+     */
+    public function openWebmailSetup(): void
+    {
+        if ($this->canManageServer || ! auth()->user()->can('create', EmailAccount::class)) {
+            return;
+        }
+
+        if (! $this->showForm) {
+            $this->openCreate();
+        }
+
+        $this->showWebmailGuide = false;
+    }
+
     public function closeForm(): void
     {
         $this->showForm = false;
