@@ -125,11 +125,15 @@ class Show extends Component
         }
     }
 
-    public function deleteCampaign(): void
+    public function deleteCampaign(CampaignSendingService $sender): void
     {
         $this->authorize('delete', $this->campaign);
 
-        app(AuditLogger::class)->log('campaign.deleted', $this->campaign, $this->campaign->only(['name', 'subject', 'status']));
+        $original = $this->campaign->only(['name', 'subject', 'status']);
+
+        $sender->cancelBeforeDeletion($this->campaign);
+
+        app(AuditLogger::class)->log('campaign.deleted', $this->campaign, $original);
         $this->campaign->delete();
 
         session()->flash('status', 'Campaign deleted.');

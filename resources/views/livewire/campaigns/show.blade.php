@@ -104,8 +104,8 @@
             @can('delete', $campaign)
                 <x-confirm-button
                     action="deleteCampaign"
-                    title="Delete this draft?"
-                    message="The campaign and its recipient list will be permanently deleted. This cannot be undone."
+                    title="Delete this campaign?"
+                    message="The campaign, its recipient list and any pending emails will be permanently deleted. Sent messages and contact history are kept."
                     confirm-label="Delete campaign"
                     icon="trash"
                 >

@@ -374,6 +374,48 @@ class OutreachSafetyTest extends TestCase
         ]);
     }
 
+    public function test_campaign_listing_deletes_an_active_campaign_and_cancels_pending_sends(): void
+    {
+        $admin = $this->admin();
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $this->assertTrue($admin->can('delete', $campaign));
+
+        $queued = EmailMessage::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_OUTGOING,
+            'kind' => EmailMessage::KIND_INITIAL,
+            'status' => EmailMessage::STATUS_QUEUED,
+            'subject' => 'Queued before deletion',
+        ]);
+
+        $followUp = ScheduledFollowUp::query()->create([
+            'campaign_id' => $campaign->id,
+            'contact_id' => $contact->id,
+            'campaign_contact_id' => $member->id,
+            'sequence' => 1,
+            'status' => ScheduledFollowUp::STATUS_PENDING,
+            'scheduled_for' => now()->addDay(),
+            'timezone' => 'Africa/Blantyre',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(CampaignsIndex::class)
+            ->call('delete', $campaign->id)
+            ->assertHasNoErrors();
+
+        $this->assertModelMissing($campaign);
+        $this->assertDatabaseHas('email_messages', [
+            'id' => $queued->id,
+            'campaign_id' => null,
+            'status' => EmailMessage::STATUS_CANCELLED,
+        ]);
+        $this->assertDatabaseMissing('scheduled_follow_ups', ['id' => $followUp->id]);
+    }
+
     public function test_campaign_listing_delete_is_denied_without_permission(): void
     {
         $viewer = User::factory()->create(['is_active' => true]);

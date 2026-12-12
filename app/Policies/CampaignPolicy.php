@@ -42,9 +42,11 @@ class CampaignPolicy
 
     public function delete(User $user, Campaign $campaign): bool
     {
+        // A campaign that is actively filling the send queue must be cancelled
+        // first so the dispatcher cannot race the deletion.
         return $this->view($user, $campaign)
             && $user->can('campaigns.delete')
-            && in_array($campaign->status, [Campaign::STATUS_DRAFT, Campaign::STATUS_READY], true);
+            && $campaign->status !== Campaign::STATUS_SENDING;
     }
 
     public function launch(User $user, Campaign $campaign): bool

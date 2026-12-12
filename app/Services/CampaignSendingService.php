@@ -107,6 +107,15 @@ class CampaignSendingService
         });
     }
 
+    public function cancelBeforeDeletion(Campaign $campaign): void
+    {
+        if (in_array($campaign->status, [Campaign::STATUS_COMPLETED, Campaign::STATUS_CANCELLED], true)) {
+            return;
+        }
+
+        $this->cancel($campaign);
+    }
+
     public function completeIfFinished(Campaign $campaign): void
     {
         $campaign->loadMissing('followUpRule');

@@ -246,7 +246,7 @@ img, svg { max-width: 100%; }
 .topbar-left, .topbar-actions { display: flex; align-items: center; }
 .topbar-left { gap: 13px; min-width: 0; }
 .topbar-actions { gap: 7px; }
-.mobile-menu { display: none; }
+.icon-button.mobile-menu { display: none; }
 .topbar-context { min-width: 0; }
 .topbar-context p {
     margin: 0 0 2px;
@@ -1654,7 +1654,7 @@ img, svg { max-width: 100%; }
     .sidebar.is-open .sidebar-backdrop { display: block; position: fixed; inset: 0 0 0 var(--sidebar-width); width: calc(100vw - var(--sidebar-width)); height: 100vh; border: 0; background: rgba(15, 23, 42, .28); z-index: -1; cursor: pointer; }
     .sidebar-close { display: inline-grid !important; margin-left: auto; }
     .brand { padding-right: 15px; }
-    .mobile-menu { display: inline-grid; }
+    .icon-button.mobile-menu { display: inline-grid; }
     .topbar { padding: 0 18px; min-height: 68px; }
     .topbar-date, .automation-chip { display: none; }
     .page-content { padding: 22px 18px 28px; }

@@ -117,7 +117,7 @@
                                                 action="delete"
                                                 :params="$campaign->id"
                                                 title="Delete this campaign?"
-                                                message="The campaign and its recipient list will be permanently deleted. Sent messages and contact history are kept."
+                                                message="The campaign, its recipient list and any pending repeat emails will be permanently deleted. Sent messages and contact history are kept."
                                                 confirm-label="Delete campaign"
                                                 icon="trash"
                                                 class="button button-ghost button-small button-icon"
