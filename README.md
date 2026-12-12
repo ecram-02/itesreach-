@@ -145,13 +145,14 @@ CSV contact imports ask for a category in the same wizard. Every valid row is as
 to that category, so imported contacts stay grouped instead of being scattered. The
 contacts list and the campaign recipient picker can both filter by category.
 
-> **Verification status:** the SMTP/IMAP integration is implemented and covered by
-> application tests with mocked transports, but it has **not** been verified against a
-> live SOGo server. Supply real hostnames and credentials under `/settings` and
-> `/email-accounts`, then run "Test SMTP" / "Test IMAP" before launching a campaign.
-> Do not treat a campaign as delivered until the message status is `sent`. A personal
-> identity authenticates as the same mailbox address it sends from, so no From-alias
-> permission is required from the mail server.
+> **Verification status (12 Dec 2026):** SMTP sending, IMAP reading, delivery to the
+> mailbox inbox, open tracking and reply matching were verified end-to-end against
+> `mail.itesmw.com` using the configured ITES mailbox. Each colleague still needs
+> their own mailbox app password under `/email-accounts`; run "Test SMTP" and
+> "Test IMAP" before their first campaign. The shared central channel becomes
+> available to the team only after an administrator adds it with the central
+> mailbox's app password. A personal identity authenticates as the same mailbox
+> address it sends from, so no From-alias permission is required from the mail server.
 
 ## Scheduled automation
 
