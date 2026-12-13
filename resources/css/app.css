@@ -1465,9 +1465,27 @@ img, svg { max-width: 100%; }
 .auth-brand { display: inline-flex; align-items: center; gap: 11px; position: relative; z-index: 1; width: fit-content; }
 .auth-brand .brand-wordmark { height: 36px; width: auto; filter: brightness(0) invert(1); }
 .auth-brand .brand-wordmark-sub { color: rgba(255, 255, 255, .6); }
-.auth-brand .brand-copy strong { color: #fff; }
-.auth-brand .brand-copy em { color: #7dd3c7; }
-.auth-brand .brand-copy small { color: #8cabc3; }
+.auth-brand .brand-copy strong {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin: 0;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.45px;
+    line-height: 1.1;
+}
+.auth-brand .brand-copy strong em { color: #7dd3c7; font-style: normal; font-weight: 500; }
+.auth-brand .brand-copy small {
+    display: block;
+    margin-top: 4px;
+    color: #8cabc3;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+}
 .auth-message { position: relative; z-index: 1; max-width: 475px; margin: auto 0; }
 .auth-message .eyebrow { color: #7dd3c7; }
 .auth-message h1 { margin: 0 0 17px; font-size: clamp(35px, 4.3vw, 55px); font-weight: 700; letter-spacing: -2.2px; line-height: 1.06; }
