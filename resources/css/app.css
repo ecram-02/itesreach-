@@ -629,7 +629,7 @@ img, svg { max-width: 100%; }
 .record-link { color: var(--navy); }
 .record-link:hover { color: var(--blue); }
 .table-checkbox { width: 14px; height: 14px; accent-color: var(--blue); cursor: pointer; }
-.table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-top: 1px solid var(--line); background: #fcfdff; color: var(--muted); font-size: 9.5px; }
+.table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; background: #fcfdff; color: var(--muted); font-size: 9.5px; }
 .pagination { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .pagination a, .pagination span {
     display: inline-grid;
@@ -1523,7 +1523,7 @@ img, svg { max-width: 100%; }
 .check-list-item .ui-icon { color: var(--green); flex: 0 0 auto; margin-top: 1px; }
 .divider { height: 1px; background: var(--line); margin: 14px 0; }
 .panel-note { padding: 11px 16px; background: #fbfcfe; border-top: 1px solid #eef2f7; color: #8391a4; font-size: 9px; line-height: 1.55; }
-.pagination-wrapper { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line); background: #fcfdff; color: var(--muted); font-size: 9.5px; }
+.pagination-wrapper { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: #fcfdff; color: var(--muted); font-size: 9.5px; }
 .pagination-wrapper nav { display: flex; }
 .pagination-wrapper nav > div:first-child { display: none; }
 .pagination-wrapper nav > div:last-child { display: flex; }
