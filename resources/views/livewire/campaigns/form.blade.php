@@ -186,7 +186,7 @@
                                 <input type="checkbox" wire:model.live="follow_up_enabled">
                                 <span class="form-check-copy">
                                     <strong>Send automated repeat emails</strong>
-                                    <small>Sends a similar email until the contact replies.</small>
+                                    <small>Resends the campaign message until the contact replies.</small>
                                 </span>
                             </label>
 

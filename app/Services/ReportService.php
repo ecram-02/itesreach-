@@ -260,7 +260,7 @@ class ReportService
     public function nextScheduledSends(?User $viewer = null, int $limit = 5): Collection
     {
         return ScheduledFollowUp::query()
-            ->with(['campaign:id,name', 'contact:id,first_name,last_name,email', 'step.template:id,name'])
+            ->with(['campaign:id,name', 'contact:id,first_name,last_name,email'])
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->when($viewer !== null, fn ($query) => $query->whereHas('campaign', fn ($campaign) => $campaign->visibleTo($viewer)))
             ->orderBy('scheduled_for')

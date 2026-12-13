@@ -24,7 +24,6 @@ live campaign performance plus daily and weekly reports.
 | Dashboard | `/dashboard` | Delivery, response and repeat email metrics for visible campaigns |
 | Campaigns | `/campaigns` | Create, edit, launch, pause, resume, cancel and delete campaigns; manage recipients |
 | Contacts | `/contacts` | Contact records, CSV import/export, notes, conversations, suppression controls |
-| Templates | `/templates` | Reusable HTML templates with variable substitution and sanitisation |
 | Repeat emails | `/follow-ups` | Multi-step repeat email rules, scheduled queue, cancellation |
 | Responses | `/responses` | Incoming replies, manual campaign matching, dismiss/needs-review |
 | Reports | `/reports` | Live campaign performance; daily, weekly and per-campaign PDF/Excel exports |
@@ -102,7 +101,7 @@ The seeder installs four roles:
 
 - **System Administrator** — full access including users, roles, settings, sending
   accounts and audit log. This role cannot be deleted or have permissions removed.
-- **Outreach Manager** — campaigns, templates, contacts, repeat emails, responses and reports.
+- **Outreach Manager** — campaigns, contacts, repeat emails, responses and reports.
 - **Outreach Officer** — works with assigned contacts and can create and send their own
   campaigns; cannot see or administer other team members' work.
 - **Report Viewer** — read-only access to reports, analytics, contacts and campaigns.

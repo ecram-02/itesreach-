@@ -37,7 +37,6 @@ class EmailMessage extends Model
         'campaign_contact_id',
         'scheduled_follow_up_id',
         'email_account_id',
-        'email_template_id',
         'direction',
         'kind',
         'idempotency_key',
@@ -127,11 +126,6 @@ class EmailMessage extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
-    }
-
-    public function template(): BelongsTo
-    {
-        return $this->belongsTo(EmailTemplate::class, 'email_template_id');
     }
 
     public function events(): HasMany

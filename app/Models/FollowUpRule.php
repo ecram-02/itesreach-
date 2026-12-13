@@ -54,8 +54,4 @@ class FollowUpRule extends Model
         return $query->where('is_active', true);
     }
 
-    public function activeSteps()
-    {
-        return $this->steps()->with('template')->get();
-    }
 }

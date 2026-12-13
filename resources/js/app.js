@@ -345,7 +345,7 @@ const normalizeDataTable = (table) => {
             .slice(1)
             .map((cell) => cell.textContent.trim().toLowerCase());
 
-        const primaryHeader = headerLabels.findIndex((label) => /^(campaign|contact|template|user|email|name|school|week beginning|report date|when|group)$/.test(label));
+        const primaryHeader = headerLabels.findIndex((label) => /^(campaign|contact|user|email|name|school|week beginning|report date|when|group)$/.test(label));
         let primaryIndex = primaryHeader >= 0
             ? primaryHeader
             : cells.findIndex((cell) => cell.querySelector('.cell-title, .record-link, .record-identity'));
@@ -555,4 +555,108 @@ window.addEventListener('livewire:navigating', () => {
 window.addEventListener('livewire:navigated', () => {
     setupResponsiveTables();
     scheduleTableNormalization();
+});
+
+const LOADING_TRIGGER_WINDOW = 5000;
+
+let pendingTrigger = null;
+let pendingTriggerAt = 0;
+
+const isRequestTrigger = (element) => {
+    if (! (element instanceof HTMLElement)) return false;
+    if ([...element.attributes].some((attribute) => attribute.name.startsWith('wire:click'))) return true;
+
+    return element.matches('button[type="submit"], input[type="submit"]');
+};
+
+const rememberTrigger = (element) => {
+    if (! isRequestTrigger(element)) return;
+
+    pendingTrigger = element;
+    pendingTriggerAt = performance.now();
+};
+
+document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+
+    rememberTrigger(target?.closest('button, [role="button"], input[type="submit"]'));
+}, true);
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const submitter = event.submitter instanceof HTMLElement
+        ? event.submitter
+        : form?.querySelector('button[type="submit"], input[type="submit"]');
+
+    rememberTrigger(submitter);
+
+    const isLivewireForm = form instanceof HTMLFormElement
+        && [...form.attributes].some((attribute) => attribute.name.startsWith('wire:submit'));
+
+    if (form instanceof HTMLFormElement && ! isLivewireForm) {
+        setTriggerLoading(submitter, true);
+    }
+}, true);
+
+const setTriggerLoading = (element, loading) => {
+    if (! element) return;
+
+    if (loading) {
+        element.dataset.loadingWasDisabled = element.disabled ? '1' : '';
+        element.classList.add('is-loading');
+        element.setAttribute('aria-busy', 'true');
+
+        if ('disabled' in element) {
+            element.disabled = true;
+        } else {
+            element.setAttribute('aria-disabled', 'true');
+        }
+
+        return;
+    }
+
+    element.classList.remove('is-loading');
+    element.removeAttribute('aria-busy');
+
+    if ('disabled' in element) {
+        element.disabled = element.dataset.loadingWasDisabled === '1';
+    } else {
+        element.removeAttribute('aria-disabled');
+    }
+
+    delete element.dataset.loadingWasDisabled;
+};
+
+const takePendingTrigger = () => {
+    const trigger = pendingTrigger;
+    const isFresh = trigger && performance.now() - pendingTriggerAt < LOADING_TRIGGER_WINDOW;
+
+    pendingTrigger = null;
+
+    return isFresh ? trigger : null;
+};
+
+let livewireHookRegistered = false;
+
+const registerLivewireHook = () => {
+    if (livewireHookRegistered || ! window.Livewire?.hook) return;
+
+    livewireHookRegistered = true;
+
+    window.Livewire.hook('request', ({ succeed, fail }) => {
+        const trigger = takePendingTrigger();
+
+        if (! trigger || ! trigger.isConnected) return;
+
+        setTriggerLoading(trigger, true);
+        succeed(() => setTriggerLoading(trigger, false));
+        fail(() => setTriggerLoading(trigger, false));
+    });
+};
+
+document.addEventListener('livewire:init', registerLivewireHook);
+registerLivewireHook();
+
+window.addEventListener('livewire:navigated', () => {
+    pendingTrigger = null;
 });

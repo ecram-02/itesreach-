@@ -33,7 +33,7 @@ class QueueCampaignEmails implements ShouldQueue
     public function handle(EmailRenderer $renderer, TrackingService $tracking): void
     {
         $campaign = Campaign::query()
-            ->with(['emailAccount', 'template', 'owner', 'followUpRule'])
+            ->with(['emailAccount', 'owner', 'followUpRule'])
             ->find($this->campaignId);
 
         if (! $campaign || $campaign->status !== Campaign::STATUS_ACTIVE) {
@@ -88,7 +88,7 @@ class QueueCampaignEmails implements ShouldQueue
                         ],
                     );
 
-                    $content = $renderer->render($contact, $campaign, $campaign->template, $member);
+                    $content = $renderer->render($contact, $campaign, $member);
 
                     $message = DB::transaction(function () use ($campaign, $member, $contact, $conversation, $content, $key, $tracking) {
                         $message = EmailMessage::query()->create([
@@ -97,7 +97,6 @@ class QueueCampaignEmails implements ShouldQueue
                             'contact_id' => $contact->id,
                             'campaign_contact_id' => $member->id,
                             'email_account_id' => $campaign->email_account_id,
-                            'email_template_id' => $campaign->email_template_id,
                             'direction' => EmailMessage::DIRECTION_OUTGOING,
                             'kind' => EmailMessage::KIND_INITIAL,
                             'idempotency_key' => $key,

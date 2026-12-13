@@ -52,7 +52,7 @@ class ReportExportController extends Controller
     {
         abort_unless(auth()->user()?->can('view', $campaign), 403);
 
-        $campaign->load(['creator', 'owner', 'emailAccount', 'template', 'followUpRule']);
+        $campaign->load(['creator', 'owner', 'emailAccount', 'followUpRule']);
 
         $recipients = $campaign->campaignContacts()
             ->with([

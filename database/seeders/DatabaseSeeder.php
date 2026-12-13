@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\ApplicationSetting;
-use App\Models\EmailTemplate;
 use App\Models\FollowUpRule;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
@@ -33,7 +32,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedSettings();
-        $this->seedTemplates();
         $this->seedFollowUpRule();
         $this->seedAdministrator();
 
@@ -94,66 +92,12 @@ class DatabaseSeeder extends Seeder
         Cache::forget(ApplicationSettingsService::CACHE_KEY);
     }
 
-    /**
-     * @return array<string, EmailTemplate>
-     */
-    private function seedTemplates(): array
-    {
-        $admin = User::query()->where('email', strtolower((string) env('ITES_ADMIN_EMAIL', 'admin@ites.mw')))->first();
-        $signature = '<p style="margin-top:28px">Kind regards,<br><strong>The ITES Outreach Team</strong><br>Information Technology &amp; Engineering Services</p>';
-
-        $templates = [
-            'initial' => [
-                'name' => 'Partnership introduction',
-                'type' => EmailTemplate::TYPE_INITIAL,
-                'subject' => 'A closer look at ITES',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I hope you are well. I am reaching out from ITES because of the work your team is doing in your sector.</p><p>We help organisations strengthen their technology, security and digital operations. I would value the opportunity to understand your priorities and explore whether there is a useful fit.</p><p>Would you be open to a short conversation in the coming days?</p>',
-            ],
-            'first' => [
-                'name' => 'First repeat',
-                'type' => EmailTemplate::TYPE_FIRST_FOLLOW_UP,
-                'subject' => 'A quick note from ITES',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I wanted to share a short note after my earlier message about how ITES may be able to support your team.</p><p>If a brief conversation would be useful, simply reply with a time that works for you. If this is not a priority right now, let me know and I will close the loop.</p>',
-            ],
-            'second' => [
-                'name' => 'Second repeat',
-                'type' => EmailTemplate::TYPE_SECOND_FOLLOW_UP,
-                'subject' => 'One more note from ITES',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I am keeping this note short. We work with organisations on practical technology improvements, and I believe a brief exchange could be worthwhile for your team.</p><p>Would it help if I shared a short overview of our work before we speak?</p>',
-            ],
-            'final' => [
-                'name' => 'Final repeat',
-                'type' => EmailTemplate::TYPE_FINAL_FOLLOW_UP,
-                'subject' => 'Closing the loop with ITES',
-                'body_html' => '<p>Dear {{first_name}},</p><p>I have not heard back, so I will not send another note. If the timing changes, feel free to reply to this email and we can reconnect.</p><p>Thank you for your time.</p>',
-            ],
-        ];
-
-        $seeded = [];
-
-        foreach ($templates as $key => $template) {
-            $seeded[$key] = EmailTemplate::query()->firstOrCreate(
-                ['type' => $template['type'], 'name' => $template['name']],
-                [
-                    'subject' => $template['subject'],
-                    'body_html' => $template['body_html'],
-                    'body_text' => trim(strip_tags(str_replace(['</p>', '<br>'], "\n", $template['body_html']))),
-                    'signature_html' => $signature,
-                    'is_active' => true,
-                    'created_by' => $admin?->id,
-                ],
-            );
-        }
-
-        return $seeded;
-    }
-
     private function seedFollowUpRule(): void
     {
         $rule = FollowUpRule::query()->firstOrCreate(
             ['name' => 'Standard three-step repeat schedule'],
             [
-                'description' => 'A measured, business-hours sequence that sends a similar email until a reply is received.',
+                'description' => 'A measured, business-hours sequence that resends the campaign message until a reply is received.',
                 'is_active' => true,
                 'is_default' => true,
                 'use_working_days' => true,
@@ -165,9 +109,9 @@ class DatabaseSeeder extends Seeder
         );
 
         $steps = [
-            1 => ['delay_days' => 3, 'email_template_id' => null],
-            2 => ['delay_days' => 4, 'email_template_id' => null],
-            3 => ['delay_days' => 7, 'email_template_id' => null],
+            1 => ['delay_days' => 3],
+            2 => ['delay_days' => 4],
+            3 => ['delay_days' => 7],
         ];
 
         foreach ($steps as $sequence => $step) {

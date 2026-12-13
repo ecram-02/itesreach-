@@ -38,12 +38,12 @@ class OutreachSafetyTest extends TestCase
         $this->seed();
     }
 
-    public function test_default_repeat_rule_reuses_the_campaign_message(): void
+    public function test_default_repeat_rule_has_three_delay_steps(): void
     {
         $rule = FollowUpRule::query()->where('is_default', true)->with('steps')->firstOrFail();
 
         $this->assertCount(3, $rule->steps);
-        $this->assertTrue($rule->steps->every(fn ($step) => $step->email_template_id === null));
+        $this->assertSame([3, 4, 7], $rule->steps->pluck('delay_days')->all());
     }
 
     public function test_weekly_report_covers_monday_to_friday_cutoff_and_creates_versions(): void
@@ -167,7 +167,7 @@ class OutreachSafetyTest extends TestCase
         $this->assertNull($member->fresh()->next_follow_up_at);
     }
 
-    public function test_repeat_email_falls_back_to_the_campaign_message_without_a_template(): void
+    public function test_repeat_email_uses_the_campaign_message(): void
     {
         [$campaign, $contact, , , $member] = $this->campaignContext(withRule: true);
 
@@ -178,9 +178,7 @@ class OutreachSafetyTest extends TestCase
         $content = app(EmailRenderer::class)->render(
             $contact,
             $campaign->fresh(),
-            null,
             $member,
-            EmailMessage::KIND_FOLLOW_UP,
         );
 
         $this->assertSame('Test subject', $content['subject']);
@@ -210,9 +208,7 @@ class OutreachSafetyTest extends TestCase
         $content = app(EmailRenderer::class)->render(
             $contact,
             $campaign->fresh(),
-            null,
             $member,
-            EmailMessage::KIND_FOLLOW_UP,
         );
 
         $message = EmailMessage::query()->create([
@@ -693,7 +689,6 @@ class OutreachSafetyTest extends TestCase
                 $rule->steps()->create([
                     'sequence' => $index + 1,
                     'delay_days' => $delay,
-                    'email_template_id' => null,
                 ]);
             }
         }

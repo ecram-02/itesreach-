@@ -205,7 +205,7 @@ class DashboardMetrics
     public function dueFollowUps(User $user, int $limit = 5): Collection
     {
         return ScheduledFollowUp::query()
-            ->with(['contact', 'campaign', 'step.template'])
+            ->with(['contact', 'campaign'])
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->whereHas('campaign', fn ($query) => $query->visibleTo($user))
             ->orderBy('scheduled_for')

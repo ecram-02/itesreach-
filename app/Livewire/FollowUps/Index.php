@@ -4,7 +4,6 @@ namespace App\Livewire\FollowUps;
 
 use App\Jobs\DispatchDueFollowUps;
 use App\Models\Campaign;
-use App\Models\EmailTemplate;
 use App\Models\FollowUpRule;
 use App\Models\ScheduledFollowUp;
 use App\Services\ApplicationSettingsService;
@@ -51,7 +50,7 @@ class Index extends Component
 
     public string $timezone = 'Africa/Blantyre';
 
-    /** @var array<int, array{delay_days: int|string, email_template_id: int|string}> */
+    /** @var array<int, array{delay_days: int|string}> */
     public array $steps = [];
 
     public function mount(): void
@@ -89,7 +88,7 @@ class Index extends Component
         $this->sending_window_end = '17:00';
         $this->timezone = app(ApplicationSettingsService::class)->timezone();
         $this->steps = [
-            ['delay_days' => 3, 'email_template_id' => ''],
+            ['delay_days' => 3],
         ];
         $this->showForm = true;
     }
@@ -112,7 +111,6 @@ class Index extends Component
         $this->timezone = $rule->timezone ?: app(ApplicationSettingsService::class)->timezone();
         $this->steps = $rule->steps->map(fn ($step) => [
             'delay_days' => $step->delay_days,
-            'email_template_id' => $step->email_template_id,
         ])->values()->all();
 
         if ($this->steps === []) {
@@ -128,7 +126,7 @@ class Index extends Component
             return;
         }
 
-        $this->steps[] = ['delay_days' => 3, 'email_template_id' => ''];
+        $this->steps[] = ['delay_days' => 3];
     }
 
     public function removeStep(int $index): void
@@ -162,7 +160,6 @@ class Index extends Component
             'timezone' => ['required', 'string', \Illuminate\Validation\Rule::in(timezone_identifiers_list())],
             'steps' => ['required', 'array', 'min:1', 'max:10'],
             'steps.*.delay_days' => ['required', 'integer', 'min:1', 'max:60'],
-            'steps.*.email_template_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('email_templates', 'id')],
         ]);
 
         $validated['max_follow_ups'] = min($validated['max_follow_ups'], count($validated['steps']));
@@ -190,7 +187,6 @@ class Index extends Component
                 $rule->steps()->create([
                     'sequence' => $index + 1,
                     'delay_days' => (int) $step['delay_days'],
-                    'email_template_id' => filled($step['email_template_id'] ?? null) ? (int) $step['email_template_id'] : null,
                 ]);
             }
         });
@@ -269,7 +265,7 @@ class Index extends Component
     public function render()
     {
         $rules = FollowUpRule::query()
-            ->with(['steps.template'])
+            ->with('steps')
             ->withCount('campaigns')
             ->when($this->search !== '', function ($query) {
                 $term = '%'.trim($this->search).'%';
@@ -280,7 +276,7 @@ class Index extends Component
             ->get();
 
         $scheduled = ScheduledFollowUp::query()
-            ->with(['campaign', 'contact', 'step.template'])
+            ->with(['campaign', 'contact'])
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->search !== '' && $this->tab === 'scheduled', function ($query) {
                 $term = '%'.trim($this->search).'%';
@@ -294,7 +290,6 @@ class Index extends Component
         return view('livewire.follow-ups.index', [
             'rules' => $rules,
             'scheduled' => $scheduled,
-            'templates' => EmailTemplate::query()->where('is_active', true)->orderBy('type')->orderBy('name')->get(),
             'globalMax' => max(1, app(ApplicationSettingsService::class)->integer('followups.global_max', 3)),
             'statuses' => [
                 ScheduledFollowUp::STATUS_PENDING => 'Pending',

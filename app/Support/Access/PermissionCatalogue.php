@@ -34,12 +34,6 @@ class PermissionCatalogue
                 'campaigns.pause' => 'Pause and cancel campaigns',
                 'campaigns.manage_recipients' => 'Manage campaign recipients',
             ],
-            'Email Templates' => [
-                'templates.view' => 'View templates',
-                'templates.create' => 'Create templates',
-                'templates.update' => 'Update templates',
-                'templates.delete' => 'Delete templates',
-            ],
             'Email Accounts' => [
                 'email_accounts.view' => 'View sending accounts',
                 'email_accounts.manage' => 'Configure server and shared accounts',

@@ -420,12 +420,7 @@
                         <small>Due {{ $nextSend->scheduled_for->timezone($campaign->timezone ?: app(\App\Services\ApplicationSettingsService::class)->timezone())->format('l, j M Y \a\t H:i') }}</small>
                         <strong>{{ $nextSend->contact?->full_name ?? 'Deleted contact' }}</strong>
                         <span class="muted-small">
-                            Step {{ $nextSend->sequence }}
-                            @if ($nextSend->step?->template)
-                                · {{ $nextSend->step->template->name }}
-                            @else
-                                · Same as campaign
-                            @endif
+                            Step {{ $nextSend->sequence }} · Campaign message
                         </span>
                     </div>
                     <a href="{{ route('follow-ups.index') }}" class="button button-secondary button-small">View repeat email schedule</a>

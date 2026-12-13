@@ -62,8 +62,8 @@ Run migrations and the seeder once:
 php artisan migrate --force --seed
 ```
 
-The seeder creates roles, permissions, default settings, starter templates, the default
-repeat email rule and the administrator. Remove `ITES_ADMIN_PASSWORD` from `.env` after
+The seeder creates roles, permissions, default settings, the default repeat email rule
+and the administrator. Remove `ITES_ADMIN_PASSWORD` from `.env` after
 the first deploy if you do not want it retained on disk; the existing account is not
 overwritten on reseed.
 
@@ -250,7 +250,7 @@ php artisan up
 ```
 
 Never run `migrate:fresh` in production. The seeder is idempotent: it creates missing
-roles, permissions, settings, templates and the default rule, and re-syncs role
+roles, permissions, settings and the default rule, and re-syncs role
 permissions without overwriting existing records. Re-run it after deploying changes to
 `RoleCatalogue` or `PermissionCatalogue`. If a release changes queue job payloads, stop
 the worker before deploying and restart it afterwards.

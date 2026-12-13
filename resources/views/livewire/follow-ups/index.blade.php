@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Outreach"
         title="Repeat emails"
-        description="Sequences that send a similar email until someone replies. Repeat emails stop automatically when a contact responds to the campaign."
+        description="Sequences that resend the campaign message until someone replies. Repeat emails stop automatically when a contact responds."
     >
         <x-slot:actions>
             @can('followups.dispatch')
@@ -52,7 +52,7 @@
 
         @if ($rules->isEmpty())
             <x-panel>
-                <x-empty-state icon="repeat" title="No repeat email rules yet" description="A rule defines the delay and message for each repeat email. Create one, then select it on a campaign.">
+                <x-empty-state icon="repeat" title="No repeat email rules yet" description="A rule defines the delay between repeat emails. Each repeat reuses the campaign message. Create one, then select it on a campaign.">
                     @can('followups.manage')
                         <button type="button" class="button button-primary button-small" wire:click="openCreate">Create a rule</button>
                     @endcan
@@ -121,26 +121,22 @@
                             </div>
                         </div>
 
-                        <div class="table-wrap" style="border-top: 1px solid var(--line);">
+                        <div class="table-wrap">
                             <table class="data-table" style="font-size: 10px;" data-no-normalize>
                                 <thead>
-                                    <tr><th>Step</th><th>Template</th><th>Delay</th></tr>
+                                    <tr><th>Step</th><th>Delay</th></tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($rule->steps as $step)
                                         <tr>
                                             <td><span class="badge">{{ $step->sequence }}</span></td>
-                                            <td class="cell-truncate mobile-show" style="max-width: 230px;">
-                                                <span class="mobile-label">Template</span>
-                                                {{ $step->template?->name ?? 'Same as campaign' }}
-                                            </td>
                                             <td class="numeric mobile-show">
                                                 <span class="mobile-label">Delay</span>
                                                 {{ $step->delay_days }} {{ Str::plural('day', $step->delay_days) }} after previous step
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="3" class="muted-small">No steps configured. This rule cannot schedule repeat emails.</td></tr>
+                                        <tr><td colspan="2" class="muted-small">No steps configured. This rule cannot schedule repeat emails.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -216,7 +212,6 @@
                                     <td class="mobile-show cell-truncate" style="max-width: 200px;">{{ $followUp->campaign?->name ?? 'Deleted campaign' }}</td>
                                     <td>
                                         <span class="badge">{{ $followUp->sequence }}</span>
-                                        <small>{{ $followUp->step?->template?->name ?? 'Same as campaign' }}</small>
                                     </td>
                                     <td class="row-actions">
                                         @can('followups.manage')
@@ -254,7 +249,7 @@
         :show="$showForm"
         close="closeForm"
         :title="$editing ? 'Edit repeat email rule' : 'New repeat email rule'"
-        description="Steps run in order. Each delay is counted from the previous successful send."
+        description="Steps run in order. Each delay is counted from the previous successful send, and every repeat uses the campaign message."
         size="wide"
     >
         <div class="form-grid">
@@ -317,22 +312,11 @@
                         <x-field :label="'Delay (days)'" :name="'steps.'.$index.'.delay_days'" required>
                             <input type="number" min="1" max="60" class="form-control" wire:model="steps.{{ $index }}.delay_days">
                         </x-field>
-                        <x-field label="Email content" :name="'steps.'.$index.'.email_template_id'" optional hint="Choose a template or reuse the campaign message.">
-                            <select class="form-select" wire:model="steps.{{ $index }}.email_template_id">
-                                <option value="">Same as campaign</option>
-                                @foreach ($templates as $template)
-                                    <option value="{{ $template->id }}">{{ $template->name }} · {{ $template->typeLabel() }}</option>
-                                @endforeach
-                            </select>
-                        </x-field>
                         <button type="button" class="button button-ghost button-icon" wire:click="removeStep({{ $index }})" aria-label="Remove step {{ $index + 1 }}" @disabled(count($steps) === 1)>
                             <x-icon name="trash" :size="14" />
                         </button>
                     </div>
                     @error('steps.'.$index.'.delay_days')
-                        <p class="field-error">{{ $message }}</p>
-                    @enderror
-                    @error('steps.'.$index.'.email_template_id')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
                 @endforeach

@@ -45,11 +45,9 @@ class DispatchDueFollowUps implements ShouldQueue
         $due = ScheduledFollowUp::query()
             ->with([
                 'campaign.emailAccount',
-                'campaign.template',
                 'campaign.owner',
                 'campaign.followUpRule.steps',
                 'campaignContact',
-                'step.template',
             ])
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->where('scheduled_for', '<=', now())
@@ -69,8 +67,6 @@ class DispatchDueFollowUps implements ShouldQueue
         $contact = $followUp->contact;
         $member = $followUp->campaignContact;
         $account = $campaign?->emailAccount;
-        $template = $followUp->step?->template;
-
         if (! $campaign || ! $contact || ! $member) {
             $this->cancel($followUp, 'missing_context');
 
@@ -152,10 +148,10 @@ class DispatchDueFollowUps implements ShouldQueue
             ],
         );
 
-        $content = $renderer->render($contact, $campaign, $template, $member, EmailMessage::KIND_FOLLOW_UP);
+        $content = $renderer->render($contact, $campaign, $member);
 
         try {
-            $message = DB::transaction(function () use ($followUp, $campaign, $contact, $member, $account, $template, $conversation, $content, $key, $tracking) {
+            $message = DB::transaction(function () use ($followUp, $campaign, $contact, $member, $account, $conversation, $content, $key, $tracking) {
                 $message = EmailMessage::query()->create([
                     'email_conversation_id' => $conversation->id,
                     'campaign_id' => $campaign->id,
@@ -163,7 +159,6 @@ class DispatchDueFollowUps implements ShouldQueue
                     'campaign_contact_id' => $member->id,
                     'scheduled_follow_up_id' => $followUp->id,
                     'email_account_id' => $account->id,
-                    'email_template_id' => $template?->id,
                     'direction' => EmailMessage::DIRECTION_OUTGOING,
                     'kind' => EmailMessage::KIND_FOLLOW_UP,
                     'idempotency_key' => $key,

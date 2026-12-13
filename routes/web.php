@@ -20,7 +20,6 @@ use App\Livewire\Responses;
 use App\Livewire\Roles;
 use App\Livewire\Settings;
 use App\Livewire\Suppressions;
-use App\Livewire\Templates;
 use App\Livewire\Users;
 use App\Models\Campaign;
 use Illuminate\Support\Facades\Route;
@@ -77,7 +76,6 @@ Route::middleware(['auth', 'active', 'mailbox'])->group(function () {
         Route::get('/{contact}/edit', Contacts\Form::class)->name('edit');
     });
 
-    Route::get('/templates', Templates\Index::class)->name('templates.index');
     Route::get('/follow-ups', FollowUps\Index::class)->name('follow-ups.index');
     Route::get('/responses', Responses\Index::class)->name('responses.index');
     Route::get('/suppressions', Suppressions\Index::class)->name('suppressions.index');

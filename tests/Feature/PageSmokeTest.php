@@ -34,7 +34,6 @@ class PageSmokeTest extends TestCase
             'campaigns.create',
             'contacts.index',
             'contacts.create',
-            'templates.index',
             'follow-ups.index',
             'responses.index',
             'suppressions.index',

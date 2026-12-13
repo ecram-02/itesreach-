@@ -29,7 +29,6 @@ class RoleCatalogue
                 'dashboard.view',
                 'contacts.view.all', 'contacts.create', 'contacts.update', 'contacts.delete', 'contacts.import', 'contacts.export',
                 'campaigns.view.all', 'campaigns.create', 'campaigns.update', 'campaigns.delete', 'campaigns.launch', 'campaigns.pause', 'campaigns.manage_recipients',
-                'templates.view', 'templates.create', 'templates.update', 'templates.delete',
                 'email_accounts.view', 'email_accounts.use', 'email_accounts.test',
                 'followups.view', 'followups.manage', 'followups.dispatch',
                 'responses.view', 'responses.review',
@@ -42,7 +41,6 @@ class RoleCatalogue
                 'contacts.view.assigned', 'contacts.create', 'contacts.update', 'contacts.import',
                 'campaigns.view.assigned',
                 'campaigns.create', 'campaigns.update', 'campaigns.delete', 'campaigns.launch', 'campaigns.pause', 'campaigns.manage_recipients',
-                'templates.view',
                 'email_accounts.use', 'email_accounts.test',
                 'followups.view',
                 'responses.view',
@@ -62,7 +60,7 @@ class RoleCatalogue
     {
         return [
             self::SYSTEM_ADMINISTRATOR => 'Full control over configuration, access, automation and reporting.',
-            self::OUTREACH_MANAGER => 'Runs campaigns, contacts, templates, repeat emails and reporting.',
+            self::OUTREACH_MANAGER => 'Runs campaigns, contacts, repeat emails and reporting.',
             self::OUTREACH_OFFICER => 'Works with assigned campaigns and contacts, and reviews replies.',
             self::REPORT_VIEWER => 'Read-only access to performance data and authorised report downloads.',
         ];

@@ -49,7 +49,6 @@ class SendEmailMessage implements ShouldQueue
         $message = EmailMessage::query()
             ->with([
                 'campaign.emailAccount',
-                'campaign.template',
                 'campaign.owner',
                 'campaign.followUpRule.steps',
                 'campaignContact',

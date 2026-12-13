@@ -35,7 +35,7 @@ class Show extends Component
     {
         $this->authorize('view', $campaign);
         $this->campaign = $campaign;
-        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'template', 'followUpRule']);
+        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'followUpRule']);
     }
 
     public function updatedRecipientSearch(): void
@@ -224,7 +224,7 @@ class Show extends Component
     public function render()
     {
         $this->campaign->refresh();
-        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'template', 'followUpRule']);
+        $this->campaign->loadMissing(['creator', 'owner', 'emailAccount', 'followUpRule']);
 
         $recipients = $this->campaign->campaignContacts()
             ->with(['contact', 'assignedOfficer'])
@@ -290,7 +290,7 @@ class Show extends Component
             ->get();
 
         $nextSend = $this->campaign->scheduledFollowUps()
-            ->with(['contact', 'step.template'])
+            ->with('contact')
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->orderBy('scheduled_for')
             ->first();

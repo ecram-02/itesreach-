@@ -13,7 +13,6 @@ use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailAccount;
 use App\Models\EmailMessage;
-use App\Models\EmailTemplate;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Support\Access\RoleCatalogue;
@@ -397,30 +396,6 @@ CSV;
             'email' => 'beta@example.test',
             'category' => 'Schools Blantyre',
         ]);
-    }
-
-    public function test_template_page_opens_the_requested_template_for_editing(): void
-    {
-        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
-        $template = EmailTemplate::query()->create([
-            'name' => 'Partnership introduction',
-            'type' => EmailTemplate::TYPE_INITIAL,
-            'subject' => 'Hello',
-            'body_html' => '<p>Hello</p>',
-            'is_active' => true,
-            'created_by' => $manager->id,
-        ]);
-
-        $this->actingAs($manager)
-            ->get(route('templates.index', ['edit' => $template->id]))
-            ->assertOk()
-            ->assertSee('Edit template')
-            ->assertSee('Partnership introduction');
-
-        $this->actingAs($manager)
-            ->get(route('templates.index'))
-            ->assertOk()
-            ->assertDontSee('Edit template');
     }
 
     public function test_campaign_report_is_linked_to_live_data_and_downloads_as_pdf(): void

@@ -81,7 +81,7 @@ class Form extends Component
 
         if ($campaign?->exists) {
             $this->authorize('update', $campaign);
-            $campaign->loadMissing(['template', 'emailAccount']);
+            $campaign->loadMissing('emailAccount');
             $this->campaign = $campaign;
             $this->isEditing = true;
 
@@ -90,7 +90,7 @@ class Form extends Component
                 'description' => (string) $campaign->description,
                 'objective' => (string) $campaign->objective,
                 'subject' => $campaign->subject,
-                'body_html' => (string) ($campaign->body_html ?: $campaign->template?->body_html ?? ''),
+                'body_html' => (string) $campaign->body_html,
                 'email_account_id' => $campaign->email_account_id,
                 'follow_up_rule_id' => $campaign->follow_up_rule_id,
                 'owner_id' => $campaign->owner_id,

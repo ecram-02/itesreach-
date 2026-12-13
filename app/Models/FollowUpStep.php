@@ -14,7 +14,6 @@ class FollowUpStep extends Model
         'follow_up_rule_id',
         'sequence',
         'delay_days',
-        'email_template_id',
     ];
 
     protected function casts(): array
@@ -28,10 +27,5 @@ class FollowUpStep extends Model
     public function rule(): BelongsTo
     {
         return $this->belongsTo(FollowUpRule::class, 'follow_up_rule_id');
-    }
-
-    public function template(): BelongsTo
-    {
-        return $this->belongsTo(EmailTemplate::class, 'email_template_id');
     }
 }

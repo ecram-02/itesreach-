@@ -71,8 +71,7 @@ Core tables:
 
 - `users`, `roles`, `permissions` (Spatie), `application_settings`, `audit_logs`, `activity_logs`
 - `contacts`, `suppressions`
-- `email_accounts` (server configuration, credential source and optional owning user),
-  `email_templates`
+- `email_accounts` (server configuration, credential source and optional owning user)
 - `campaigns`, `campaign_contacts`, `campaign_assignments`
 - `follow_up_rules`, `follow_up_steps`, `scheduled_follow_ups`, `follow_up_attempts`
 - `email_messages`, `email_conversations`, `email_events`
@@ -84,7 +83,7 @@ Key relationships:
 Contact 1─* CampaignContact *─1 Campaign
 User 1─* EmailAccount (owned sending mailbox)
 Campaign *─1 EmailAccount
-Campaign has an optional EmailTemplate (legacy) and a pasted body_html
+Campaign has a pasted body_html used for the initial email and every repeat
 Campaign *─1 FollowUpRule 1─* FollowUpStep
 CampaignContact 1─* ScheduledFollowUp
 CampaignContact 1─* EmailMessage 1─* EmailEvent

@@ -53,11 +53,6 @@
                     @if ($nextSends->first()->campaign)
                         · {{ $nextSends->first()->campaign->name }}
                     @endif
-                    @if ($nextSends->first()->step?->template)
-                        · {{ $nextSends->first()->step->template->name }}
-                    @else
-                        · Same as campaign
-                    @endif
                 </span>
             </div>
         @endif

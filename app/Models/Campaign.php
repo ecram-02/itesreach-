@@ -81,7 +81,6 @@ class Campaign extends Model
         'description',
         'objective',
         'email_account_id',
-        'email_template_id',
         'follow_up_rule_id',
         'owner_id',
         'created_by_id',
@@ -130,11 +129,6 @@ class Campaign extends Model
     public function emailAccount(): BelongsTo
     {
         return $this->belongsTo(EmailAccount::class);
-    }
-
-    public function template(): BelongsTo
-    {
-        return $this->belongsTo(EmailTemplate::class, 'email_template_id');
     }
 
     public function followUpRule(): BelongsTo
