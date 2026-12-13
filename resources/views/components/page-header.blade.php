@@ -23,7 +23,7 @@
         @if (! empty($trail))
             <x-breadcrumbs :items="$trail" />
         @elseif ($back)
-            <a href="{{ $back }}" class="back-link">
+            <a href="{{ $back }}" class="back-link" wire:navigate.hover>
                 <x-icon name="chevron-left" :size="12" />
                 {{ $backLabel }}
             </a>

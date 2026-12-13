@@ -88,6 +88,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Campaign</th>
                             <th>Status</th>
                             <th class="numeric">Sent</th>
@@ -99,6 +100,7 @@
                     <tbody>
                         @foreach ($campaigns as $campaign)
                             <tr wire:key="analytics-campaign-{{ $campaign->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td>
                                     <span class="cell-title">{{ $campaign->name }}</span>
                                     <small>{{ $campaign->subject }}</small>

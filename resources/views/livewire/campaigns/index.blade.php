@@ -63,6 +63,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Campaign</th>
                             <th>Status</th>
                             <th>Sending account</th>
@@ -76,6 +77,7 @@
                     <tbody>
                         @foreach ($campaigns as $campaign)
                             <tr wire:key="campaign-{{ $campaign->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td>
                                     <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
                                     <small class="cell-truncate" style="max-width: 260px;">{{ $campaign->subject }}</small>

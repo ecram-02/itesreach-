@@ -52,6 +52,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Email</th>
                             <th>Reason</th>
                             <th>Contact</th>
@@ -63,6 +64,7 @@
                     <tbody>
                         @foreach ($suppressions as $suppression)
                             <tr wire:key="suppression-{{ $suppression->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td><span class="cell-title">{{ $suppression->email }}</span></td>
                                 <td>
                                     <x-status-pill :tone="in_array($suppression->reason, ['bounced', 'complaint'], true) ? 'danger' : 'muted'" :label="$reasons[$suppression->reason] ?? $suppression->reasonLabel()" />

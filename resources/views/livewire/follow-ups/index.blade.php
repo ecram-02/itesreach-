@@ -176,6 +176,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th class="row-number-header">#</th>
                                 <th>Contact</th>
                                 <th>Scheduled for</th>
                                 <th>Status</th>
@@ -187,6 +188,7 @@
                         <tbody>
                             @foreach ($scheduled as $followUp)
                                 <tr wire:key="scheduled-{{ $followUp->id }}">
+                                    <td class="row-number-cell">{{ $loop->iteration }}</td>
                                     <td>
                                         <span class="cell-title">{{ $followUp->contact?->full_name ?? 'Deleted contact' }}</span>
                                         <small>{{ $followUp->contact?->email }}</small>

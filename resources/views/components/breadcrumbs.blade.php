@@ -10,7 +10,7 @@
             @endif
 
             @if (! empty($crumb['url']))
-                <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
+                <a href="{{ $crumb['url'] }}" wire:navigate.hover>{{ $crumb['label'] }}</a>
             @else
                 <span aria-current="page">{{ $crumb['label'] }}</span>
             @endif

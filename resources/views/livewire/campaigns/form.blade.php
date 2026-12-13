@@ -338,6 +338,7 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
+                                    <th class="row-number-header">#</th>
                                     <th>Contact</th>
                                     <th>Category</th>
                                     <th>Status</th>
@@ -346,6 +347,7 @@
                             <tbody>
                                 @foreach ($reviewContacts as $contact)
                                     <tr wire:key="review-contact-{{ $contact->id }}">
+                                        <td class="row-number-cell">{{ $loop->iteration }}</td>
                                         <td>
                                             <div class="record-identity">
                                                 <span class="avatar">{{ $contact->initials() }}</span>

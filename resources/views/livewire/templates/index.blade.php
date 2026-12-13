@@ -48,6 +48,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Template</th>
                             <th>Type</th>
                             <th>Subject</th>
@@ -60,6 +61,7 @@
                     <tbody>
                         @foreach ($templates as $template)
                             <tr wire:key="template-{{ $template->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td style="max-width: 230px;">
                                     <span class="cell-title">{{ $template->name }}</span>
                                     <small>{{ Str::limit(strip_tags((string) $template->body_html), 90) }}</small>

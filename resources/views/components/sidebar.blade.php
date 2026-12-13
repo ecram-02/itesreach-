@@ -4,7 +4,7 @@
 ])
 
 <aside class="sidebar" :class="sidebarOpen && 'is-open'" aria-label="Primary navigation">
-    <a href="{{ route('dashboard') }}" class="brand" aria-label="ITES Reach dashboard">
+    <a href="{{ route('dashboard') }}" class="brand" wire:navigate.hover aria-label="ITES Reach dashboard">
         <span class="brand-mark">
             <x-logo variant="mark" />
         </span>
@@ -18,7 +18,7 @@
     </a>
 
     <nav class="sidebar-nav">
-        <a href="{{ route('dashboard') }}" class="nav-dashboard {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+        <a href="{{ route('dashboard') }}" class="nav-dashboard {{ request()->routeIs('dashboard') ? 'active' : '' }}" wire:navigate.hover>
             <span class="nav-icon"><x-icon name="dashboard" :size="16" /></span>
             Dashboard
         </a>
@@ -37,6 +37,7 @@
                         <a
                             href="{{ route($item['route']) }}"
                             class="nav-item {{ request()->routeIs(...($item['active'] ?? [])) ? 'active' : '' }}"
+                            wire:navigate.hover
                             @if(request()->routeIs(...($item['active'] ?? []))) aria-current="page" @endif
                         >
                             <span class="nav-icon"><x-icon :name="$item['icon']" :size="16" /></span>
@@ -49,7 +50,7 @@
     </nav>
 
     <div class="sidebar-footer">
-        <a href="{{ route('profile.edit') }}" class="sidebar-user">
+        <a href="{{ route('profile.edit') }}" class="sidebar-user" wire:navigate.hover>
             <span class="avatar">{{ $user->initials() }}</span>
             <span class="sidebar-user-copy">
                 <strong>{{ $user->displayName() }}</strong>

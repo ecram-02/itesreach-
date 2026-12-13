@@ -242,6 +242,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th class="row-number-header">#</th>
                                 <th>Campaign</th>
                                 <th>Status</th>
                                 <th>Progress</th>
@@ -252,6 +253,7 @@
                         <tbody>
                             @foreach ($metrics['recentCampaigns'] as $campaign)
                                 <tr wire:key="recent-campaign-{{ $campaign->id }}">
+                                    <td class="row-number-cell">{{ $loop->iteration }}</td>
                                     <td>
                                         <a href="{{ route('campaigns.show', $campaign) }}" class="cell-title record-link">{{ $campaign->name }}</a>
                                         <small>{{ $campaign->owner?->name ?? 'Unassigned owner' }}</small>

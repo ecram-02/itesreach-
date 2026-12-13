@@ -69,6 +69,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Campaign</th>
                             <th>Status</th>
                             <th class="numeric">Sent</th>
@@ -82,6 +83,7 @@
                     <tbody>
                         @foreach ($liveCampaigns as $row)
                             <tr wire:key="live-campaign-{{ $row['campaign_id'] }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td>
                                     <a href="{{ route('campaigns.show', $row['slug']) }}" class="cell-title record-link">{{ $row['name'] }}</a>
                                     <small class="cell-subtitle">{{ $row['subject'] }}</small>
@@ -160,6 +162,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th class="row-number-header">#</th>
                                 <th>Report date</th>
                                 <th class="numeric">Sent</th>
                                 <th class="numeric">Replies</th>
@@ -172,6 +175,7 @@
                         <tbody>
                             @foreach ($daily as $report)
                                 <tr wire:key="daily-report-{{ $report->id }}">
+                                    <td class="row-number-cell">{{ $loop->iteration }}</td>
                                     <td>
                                         <span class="cell-title">{{ $report->report_date->format('l, j M Y') }}</span>
                                         <small>{{ $report->timezone }}</small>
@@ -224,6 +228,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th class="row-number-header">#</th>
                                 <th>Week beginning</th>
                                 <th>Period</th>
                                 <th class="numeric">Sent</th>
@@ -236,6 +241,7 @@
                         <tbody>
                             @foreach ($weekly as $report)
                                 <tr wire:key="weekly-report-{{ $report->id }}">
+                                    <td class="row-number-cell">{{ $loop->iteration }}</td>
                                     <td>
                                         <span class="cell-title">{{ $report->week_start->format('j M Y') }}</span>
                                         <small>{{ $report->generated_at?->format('j M Y, H:i') }}</small>

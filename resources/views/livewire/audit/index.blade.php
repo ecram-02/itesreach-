@@ -51,6 +51,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>When</th>
                             <th>Event</th>
                             <th>Actor</th>
@@ -62,6 +63,7 @@
                     <tbody>
                         @foreach ($logs as $log)
                             <tr wire:key="audit-{{ $log->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td class="numeric" style="white-space: nowrap;">{{ $log->created_at?->format('j M Y, H:i:s') }}</td>
                                 <td><span class="badge badge-blue">{{ $log->event }}</span></td>
                                 <td>

@@ -50,7 +50,7 @@
                     @else
                         <div class="notification-list">
                             @foreach ($data['latest_reviews'] as $message)
-                                <a href="{{ route('responses.index') }}" class="notification-link">
+                                <a href="{{ route('responses.index') }}" class="notification-link" wire:navigate.hover>
                                     <span class="notification-dot"></span>
                                     <span>
                                         <strong>{{ $message->contact?->full_name ?? $message->from_email }}</strong>
@@ -60,7 +60,7 @@
                             @endforeach
                         </div>
                         <div class="dropdown-divider"></div>
-                        <a href="{{ route('responses.index') }}" class="dropdown-item">
+                        <a href="{{ route('responses.index') }}" class="dropdown-item" wire:navigate.hover>
                             <x-icon name="chevron-right" :size="14" />
                             Open response review
                         </a>
@@ -89,12 +89,12 @@
                     </span>
                 </div>
                 <div class="dropdown-divider"></div>
-                <a href="{{ route('profile.edit') }}" class="dropdown-item">
+                <a href="{{ route('profile.edit') }}" class="dropdown-item" wire:navigate.hover>
                     <x-icon name="user" :size="15" />
                     My profile
                 </a>
                 @can('settings.view')
-                    <a href="{{ route('settings.index') }}" class="dropdown-item">
+                    <a href="{{ route('settings.index') }}" class="dropdown-item" wire:navigate.hover>
                         <x-icon name="settings" :size="15" />
                         Application settings
                     </a>

@@ -83,6 +83,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>Contact</th>
                             <th>Status</th>
                             <th>Category</th>
@@ -95,6 +96,7 @@
                     <tbody>
                         @foreach ($contacts as $contact)
                             <tr wire:key="contact-{{ $contact->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td>
                                     <div class="record-identity">
                                         <span class="avatar">{{ $contact->initials() }}</span>

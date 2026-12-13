@@ -491,8 +491,53 @@ document.addEventListener('click', (event) => {
 
 window.addEventListener('resize', syncTableActionMenus);
 
-window.addEventListener('livewire:navigated', () => {
+const shouldNavigateInternally = (link, event) => {
+    if (! link || event.defaultPrevented || event.button !== 0) return false;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+    if (link.target || link.hasAttribute('download') || link.dataset.noNavigate !== undefined) return false;
+
+    // Livewire links manage their own navigation (and may prefetch on hover).
+    if ([...link.attributes].some((attribute) => attribute.name.startsWith('wire:'))) return false;
+
+    const href = link.getAttribute('href');
+
+    if (! href || href.startsWith('#') || /^(mailto:|tel:|javascript:)/i.test(href)) return false;
+
+    const url = new URL(link.href, window.location.href);
+
+    if (url.origin !== window.location.origin) return false;
+    if (url.pathname === window.location.pathname && url.search === window.location.search) return false;
+    if (url.pathname.startsWith('/logout')) return false;
+    if (/(\/|^)(pdf|excel|export|csv)(\/|$)/i.test(url.pathname)) return false;
+    if (/\.(pdf|xlsx?|csv|zip|docx?|jpe?g|png|gif|svg)$/i.test(url.pathname)) return false;
+
+    return true;
+};
+
+document.addEventListener('click', (event) => {
+    if (! window.Livewire?.navigate) return;
+
+    const target = event.target instanceof Element ? event.target : null;
+    const link = target?.closest('a');
+
+    if (! shouldNavigateInternally(link, event)) return;
+
+    event.preventDefault();
+    window.Livewire.navigate(link.href);
+});
+
+window.addEventListener('livewire:navigating', () => {
+    ITESReach.charts.forEach((chart) => {
+        try {
+            chart.destroy();
+        } catch (error) {
+            // The chart's DOM may already be gone.
+        }
+    });
     ITESReach.charts.clear();
+});
+
+window.addEventListener('livewire:navigated', () => {
     setupResponsiveTables();
     scheduleTableNormalization();
 });

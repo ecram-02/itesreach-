@@ -46,6 +46,7 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th class="row-number-header">#</th>
                             <th>User</th>
                             <th>Role</th>
                             <th>Status</th>
@@ -57,6 +58,7 @@
                     <tbody>
                         @foreach ($users as $user)
                             <tr wire:key="user-{{ $user->id }}">
+                                <td class="row-number-cell">{{ $loop->iteration }}</td>
                                 <td>
                                     <div class="record-identity">
                                         <span class="avatar avatar-teal">{{ $user->initials() }}</span>

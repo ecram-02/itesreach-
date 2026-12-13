@@ -328,6 +328,7 @@
                         <table class="data-table campaign-audience-table">
                             <thead>
                                 <tr>
+                                    <th class="row-number-header">#</th>
                                     <th>Contact</th>
                                     <th>Status</th>
                                     <th>Engagement</th>
@@ -339,6 +340,7 @@
                             <tbody>
                                 @foreach ($recipients as $member)
                                     <tr wire:key="recipient-{{ $member->id }}">
+                                        <td class="row-number-cell">{{ $loop->iteration }}</td>
                                         <td>
                                             <div class="record-identity">
                                                 <span class="avatar">{{ $member->contact?->initials() ?? 'C' }}</span>
