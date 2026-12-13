@@ -1,8 +1,19 @@
 import '@fontsource-variable/inter';
-import './bootstrap';
-import ApexCharts from 'apexcharts';
 
-window.ApexCharts = ApexCharts;
+let apexChartsPromise = null;
+
+const loadApexCharts = () => {
+    if (window.ApexCharts) return Promise.resolve(window.ApexCharts);
+
+    if (! apexChartsPromise) {
+        apexChartsPromise = import('./charts').then(({ default: ApexCharts }) => {
+            window.ApexCharts = ApexCharts;
+            return ApexCharts;
+        });
+    }
+
+    return apexChartsPromise;
+};
 
 const ITESReach = {
     charts: new Map(),
@@ -37,8 +48,12 @@ const ITESReach = {
         };
     },
 
-    render(el, options) {
-        if (! el || ! window.ApexCharts) return null;
+    async render(el, options) {
+        if (! el) return null;
+
+        const ApexCharts = await loadApexCharts();
+
+        if (! ApexCharts || ! el.isConnected) return null;
 
         const key = el.id || el.dataset.chartId;
 
@@ -56,7 +71,7 @@ const ITESReach = {
             tooltip: { ...base.tooltip, ...(options.tooltip || {}) },
         };
 
-        const chart = new window.ApexCharts(el, config);
+        const chart = new ApexCharts(el, config);
         chart.render();
 
         if (key) this.charts.set(key, chart);
