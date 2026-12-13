@@ -183,22 +183,22 @@ After logging in as the administrator:
    - **Colleague connects their own mailbox**: the colleague opens **Sending accounts >
      Add my sender identity**, confirms the display name shown from their profile,
      follows the webmail app-password guide, enters their own email and mailbox/app
-     password once, and saves. The central server address is applied automatically.
-3. Optional shared channel: add `info@itesmw.com` as an unassigned sending account,
-   test SMTP and IMAP, then choose **Offer to team**. Every colleague can now select
-   **Central** in the campaign wizard. Only administrators can view, edit, test or sync
-   that mailbox; **Switch off team channel** hides it from colleagues immediately
-   without deleting or disabling it for administrator use.
-4. Run **Test SMTP** and **Test IMAP** on every identity. Only enable and use an
+     password once, and saves. The mail server address is applied automatically.
+3. Open **Settings > System email** and enter the system mailbox (for example
+   `info@itesmw.com`), the sender name and its mailbox/app password. This mailbox sends
+   invitations and password resets only. It is not added under Sending accounts and
+   cannot be selected for campaigns.
+4. Run **Test SMTP** and **Test IMAP** on every sending identity. Only enable and use an
    identity after both tests pass.
-5. Send a campaign to an internal test address, confirm receipt and reply to it, then
+5. Invite a test colleague and request a password reset to confirm system-mail delivery
+   from the system mailbox.
+6. Send a campaign to an internal test address, confirm receipt and reply to it, then
    run **Sync now** and verify the reply appears under **Responses**.
 
 > Each colleague must authenticate with their own mailbox. Using one person's mailbox
 > password with another person's From address depends on SOGo sender-authorisation,
-> does not deliver replies to the correct inbox and is not supported. If a colleague
-> needs a shared address, create that shared identity deliberately and make its
-> ownership clear.
+> does not deliver replies to the correct inbox and is not supported. Campaigns are
+> always sent from the signed-in colleague's own mailbox.
 
 > Live SOGo connectivity has not been verified in development. Do not launch a
 > production campaign until the SMTP and IMAP tests pass with real credentials.

@@ -9,7 +9,6 @@ use App\Models\EmailAccount;
 use App\Models\User;
 use App\Models\UserInvitation;
 use App\Services\ApplicationSettingsService;
-use App\Services\SmtpMailer;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -27,6 +26,8 @@ class UserInvitationTest extends TestCase
         parent::setUp();
 
         $this->seed();
+
+        $this->configureSystemMail();
     }
 
     public function test_administrator_can_invite_colleagues_by_pasting_email_addresses(): void
@@ -96,43 +97,11 @@ class UserInvitationTest extends TestCase
         $this->assertEqualsWithDelta(now()->addMinutes(45)->timestamp, $invitation->expires_at->timestamp, 3);
     }
 
-    public function test_invitations_are_sent_through_the_central_mailbox_when_available(): void
+    public function test_invitations_are_sent_from_the_configured_system_mailbox(): void
     {
+        Mail::fake();
+
         $admin = $this->admin();
-
-        $account = EmailAccount::query()->create([
-            'user_id' => null,
-            'credential_source' => 'own',
-            'is_central' => true,
-            'name' => 'ITES central channel',
-            'email' => 'info@itesmw.com',
-            'from_name' => 'ITES',
-            'smtp_host' => 'mail.itesmw.com',
-            'smtp_username' => 'info@itesmw.com',
-            'smtp_password' => 'central-secret',
-            'imap_host' => 'mail.itesmw.com',
-            'imap_username' => 'info@itesmw.com',
-            'imap_password' => 'central-secret',
-            'is_active' => true,
-            'is_default' => false,
-        ]);
-
-        $delivered = null;
-
-        $this->mock(SmtpMailer::class, function ($mock) use (&$delivered, $account): void {
-            $mock->shouldReceive('messageId')
-                ->once()
-                ->withArgs(fn (EmailAccount $candidate): bool => $candidate->is($account))
-                ->andReturn('invite@itesmw.com');
-
-            $mock->shouldReceive('deliver')
-                ->once()
-                ->withArgs(function (...$arguments) use (&$delivered): bool {
-                    $delivered = $arguments;
-
-                    return true;
-                });
-        });
 
         Livewire::actingAs($admin)
             ->test(UsersIndex::class)
@@ -141,20 +110,36 @@ class UserInvitationTest extends TestCase
             ->call('sendInvites')
             ->assertHasNoErrors();
 
-        $this->assertNotNull($delivered);
-        $this->assertCount(7, $delivered);
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail): bool {
+            return $mail->hasTo('new.colleague@example.test');
+        });
 
-        [$sentAccount, $to, $toName, $subject, $html, $text, $messageId] = $delivered;
+        $this->assertSame('system', config('mail.default'));
+        $this->assertSame('info@itesmw.com', config('mail.from.address'));
+        $this->assertSame('ITES', config('mail.from.name'));
+        $this->assertSame('info@itesmw.com', config('mail.mailers.system.username'));
+        $this->assertSame('system-secret', config('mail.mailers.system.password'));
+    }
 
-        $this->assertTrue($sentAccount->is($account));
-        $this->assertSame('new.colleague@example.test', $to);
-        $this->assertSame('New Colleague', $toName);
-        $this->assertStringContainsString('password', $subject);
-        $this->assertStringContainsString('Set my password', $html);
-        $this->assertStringContainsString('/reset-password/', $html);
-        $this->assertStringContainsString('120 minutes', $html);
-        $this->assertStringContainsString('new.colleague', $html);
-        $this->assertSame('invite@itesmw.com', $messageId);
+    public function test_invitations_are_blocked_until_the_system_mailbox_is_configured(): void
+    {
+        app(ApplicationSettingsService::class)->update([
+            'mail.system_email' => '',
+        ]);
+
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'blocked.colleague@example.test')
+            ->call('sendInvites')
+            ->assertHasErrors('inviteEmails');
+
+        $this->assertDatabaseMissing('users', ['email' => 'blocked.colleague@example.test']);
+        Mail::assertNothingSent();
     }
 
     public function test_invited_colleague_sets_password_and_is_taken_to_mailbox_setup(): void
@@ -376,5 +361,21 @@ class UserInvitationTest extends TestCase
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
         return [basename($path), (string) ($query['email'] ?? '')];
+    }
+
+    private function configureSystemMail(): void
+    {
+        app(ApplicationSettingsService::class)->update([
+            'mail.smtp_host' => 'mail.itesmw.com',
+            'mail.smtp_port' => 587,
+            'mail.smtp_encryption' => 'tls',
+            'mail.imap_host' => 'mail.itesmw.com',
+            'mail.imap_port' => 993,
+            'mail.imap_encryption' => 'ssl',
+            'mail.imap_folder' => 'INBOX',
+            'mail.system_email' => 'info@itesmw.com',
+            'mail.system_name' => 'ITES',
+            'mail.system_password' => 'system-secret',
+        ]);
     }
 }

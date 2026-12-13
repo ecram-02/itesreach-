@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Services\SystemMailConfigurator;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -18,11 +19,17 @@ class ForgotPassword extends Component
 
     public bool $sent = false;
 
-    public function sendResetLink(): void
+    public function sendResetLink(SystemMailConfigurator $systemMail): void
     {
         $this->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
         ]);
+
+        if (! $systemMail->apply()) {
+            $this->addError('email', 'Password reset email is not configured yet. Contact an administrator.');
+
+            return;
+        }
 
         $key = Str::transliterate(Str::lower($this->email).'|'.request()->ip());
 

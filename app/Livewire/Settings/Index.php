@@ -39,6 +39,7 @@ class Index extends Component
 
             if (str_starts_with($key, 'mail.')) {
                 $rules[$label] = match (true) {
+                    $key === 'mail.system_email' => ['nullable', 'email', 'max:190'],
                     str_ends_with($key, 'port') => ['required', 'integer', 'min:1', 'max:65535'],
                     str_ends_with($key, 'encryption') => ['required', 'string', Rule::in(['tls', 'ssl', 'none'])],
                     str_ends_with($key, 'password') => ['nullable', 'string', 'max:500'],
@@ -70,6 +71,15 @@ class Index extends Component
         }
 
         $this->validate($rules);
+
+        $systemEmail = trim((string) ($this->values[$this->fieldKey('mail.system_email')] ?? ''));
+        $systemPassword = (string) ($this->values[$this->fieldKey('mail.system_password')] ?? '');
+
+        if ($systemEmail !== '' && blank($systemPassword) && blank(app(ApplicationSettingsService::class)->secret('mail.system_password'))) {
+            $this->addError('values.'.$this->fieldKey('mail.system_password'), 'Enter the password or app password for the system mailbox.');
+
+            return;
+        }
 
         $values = [];
 

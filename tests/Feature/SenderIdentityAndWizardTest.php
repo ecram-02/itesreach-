@@ -35,7 +35,7 @@ class SenderIdentityAndWizardTest extends TestCase
         $this->seed();
     }
 
-    public function test_team_member_cannot_add_identity_until_the_central_server_is_configured(): void
+    public function test_team_member_cannot_add_identity_until_the_mail_server_is_configured(): void
     {
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
 
@@ -65,10 +65,6 @@ class SenderIdentityAndWizardTest extends TestCase
             'mail.imap_port' => 993,
             'mail.imap_encryption' => 'ssl',
             'mail.imap_folder' => 'INBOX',
-            'mail.smtp_username' => 'central@ites.mw',
-            'mail.smtp_password' => 'central-smtp-secret',
-            'mail.imap_username' => 'central@ites.mw',
-            'mail.imap_password' => 'central-imap-secret',
         ]);
 
         Livewire::actingAs($manager)
@@ -95,11 +91,12 @@ class SenderIdentityAndWizardTest extends TestCase
         $this->assertSame('mail.ites.mw', $account->imap_host);
         $this->assertFalse($account->is_default);
 
-        // Rotating the administrator's fallback mailbox must never overwrite
-        // the colleague's personal mailbox credentials.
+        // Configuring the system mailbox must never overwrite a colleague's
+        // personal sending credentials.
         app(ApplicationSettingsService::class)->update([
-            'mail.smtp_password' => 'rotated-central-secret',
-            'mail.imap_password' => 'rotated-central-secret',
+            'mail.system_email' => 'info@itesmw.com',
+            'mail.system_name' => 'ITES',
+            'mail.system_password' => 'system-secret',
         ]);
 
         $this->assertSame('personal-secret', $account->fresh()->smtp_password);
@@ -150,8 +147,7 @@ class SenderIdentityAndWizardTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(CampaignForm::class)
-            ->assertSet('email_account_id', $own->id)
-            ->assertSet('sender_channel', 'personal');
+            ->assertSet('email_account_id', $own->id);
     }
 
     public function test_wizard_explains_when_a_colleague_has_no_mailbox_connected(): void
@@ -162,7 +158,7 @@ class SenderIdentityAndWizardTest extends TestCase
         Livewire::actingAs($officer)
             ->test(CampaignForm::class)
             ->assertSet('email_account_id', null)
-            ->assertSee('No sending channel is available.')
+            ->assertSee('No sending mailbox is connected.')
             ->assertSee('No mailbox is connected yet.')
             ->set('name', 'No mailbox campaign')
             ->set('subject', 'Cannot send yet')
@@ -643,111 +639,39 @@ CSV;
             ->assertSee('Metadata Recipient');
     }
 
-    public function test_administrator_can_add_and_switch_off_the_central_channel(): void
+    public function test_system_mailbox_is_reserved_and_cannot_become_a_campaign_sender(): void
     {
-        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
-
         $this->configureMailServer();
+
+        app(ApplicationSettingsService::class)->update([
+            'mail.system_email' => 'info@itesmw.com',
+            'mail.system_name' => 'ITES',
+            'mail.system_password' => 'system-secret',
+        ]);
+
+        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
 
         Livewire::actingAs($admin)
             ->test(EmailAccountsIndex::class)
             ->call('openCreate')
-            ->assertSet('canManageServer', true)
             ->set('email', 'info@itesmw.com')
-            ->set('from_name', 'ITES')
-            ->set('is_central', true)
-            ->set('mailbox_password', 'central-secret')
+            ->set('mailbox_password', 'system-secret')
             ->call('save')
-            ->assertHasNoErrors();
+            ->assertHasErrors('email');
 
-        $central = EmailAccount::query()->where('email', 'info@itesmw.com')->sole();
+        $this->assertDatabaseCount('email_accounts', 0);
 
-        $this->assertTrue($central->is_central);
-        $this->assertNull($central->user_id);
+        // A sending account created before the system mailbox was configured
+        // must also disappear from campaign sender choices.
+        $legacy = $this->sharedAccount($admin);
+        $legacy->update(['email' => 'info@itesmw.com']);
 
-        $other = $this->sharedAccount();
-        Livewire::actingAs($admin)->test(EmailAccountsIndex::class)->call('toggleCentralChannel', $other->id);
+        $this->assertFalse(EmailAccount::query()->availableTo($admin)->whereKey($legacy->id)->exists());
 
-        $this->assertFalse($central->fresh()->is_central);
-        $this->assertTrue($other->fresh()->is_central);
-
-        Livewire::actingAs($admin)->test(EmailAccountsIndex::class)->call('toggleCentralChannel', $other->id);
-
-        $this->assertFalse($other->fresh()->is_central);
-    }
-
-    public function test_team_member_can_choose_the_enabled_central_channel_for_a_campaign(): void
-    {
-        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
-        $central = $this->centralAccount();
-        $contact = Contact::query()->create([
-            'first_name' => 'Central',
-            'last_name' => 'Recipient',
-            'email' => 'central.recipient@example.test',
-            'assigned_officer_id' => $manager->id,
-            'status' => Contact::STATUS_NEW,
-        ]);
-
-        Livewire::actingAs($manager)
+        Livewire::actingAs($admin)
             ->test(CampaignForm::class)
-            ->assertSet('sender_channel', 'central')
-            ->assertSet('email_account_id', $central->id)
-            ->set('name', 'Central channel campaign')
-            ->set('subject', 'Sent through the central channel')
-            ->set('body_html', '<p>Hello from the central channel.</p>')
-            ->set('follow_up_enabled', false)
-            ->call('nextStep')
-            ->assertHasNoErrors()
-            ->assertSet('step', 2)
-            ->set('selectedContacts', [(string) $contact->id])
-            ->call('nextStep')
-            ->assertHasNoErrors()
-            ->call('createCampaign')
-            ->assertHasNoErrors();
-
-        $campaign = Campaign::query()->sole();
-
-        $this->assertSame($central->id, $campaign->email_account_id);
-        $this->assertSame($manager->id, $campaign->created_by_id);
-    }
-
-    public function test_team_member_cannot_choose_the_central_channel_once_it_is_switched_off(): void
-    {
-        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
-        $central = $this->centralAccount();
-        $central->update(['is_central' => false]);
-
-        $this->assertFalse(EmailAccount::query()->availableTo($manager)->whereKey($central->id)->exists());
-
-        Livewire::actingAs($manager)
-            ->test(CampaignForm::class)
-            ->set('name', 'No central channel')
-            ->set('subject', 'Should not save')
-            ->set('body_html', '<p>Should not save.</p>')
-            ->set('email_account_id', $central->id)
-            ->set('sender_channel', 'central')
-            ->set('follow_up_enabled', false)
-            ->call('nextStep')
-            ->assertHasErrors('email_account_id')
-            ->assertSet('step', 1);
-
-        $this->assertDatabaseCount('campaigns', 0);
-    }
-
-    public function test_team_members_cannot_manage_or_test_the_central_channel(): void
-    {
-        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
-        $central = $this->centralAccount();
-        $own = $this->sharedAccount($manager);
-
-        $this->assertFalse($manager->can('view', $central));
-        $this->assertFalse($manager->can('update', $central));
-        $this->assertFalse($manager->can('test', $central));
-        $this->assertFalse($manager->can('delete', $central));
-
-        $this->assertTrue($manager->can('view', $own));
-        $this->assertTrue($manager->can('update', $own));
-        $this->assertTrue($manager->can('test', $own));
+            ->assertSet('email_account_id', null)
+            ->assertDontSee('info@itesmw.com');
     }
 
     public function test_team_member_is_guided_to_webmail_before_connecting_their_mailbox(): void
@@ -769,23 +693,6 @@ CSV;
             ->call('continueToIdentityForm')
             ->assertSet('showWebmailGuide', false)
             ->assertSee('Mailbox password');
-    }
-
-    public function test_team_member_does_not_manage_the_central_channel_from_sending_accounts(): void
-    {
-        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
-        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
-        $this->centralAccount();
-
-        Livewire::actingAs($manager)
-            ->test(EmailAccountsIndex::class)
-            ->assertDontSee('info@itesmw.com')
-            ->assertDontSee('Central channel');
-
-        Livewire::actingAs($admin)
-            ->test(EmailAccountsIndex::class)
-            ->assertSee('info@itesmw.com')
-            ->assertSee('Central channel');
     }
 
     public function test_campaign_and_response_pages_show_the_responder_and_their_message(): void
@@ -885,10 +792,6 @@ CSV;
             'mail.imap_port' => 993,
             'mail.imap_encryption' => 'ssl',
             'mail.imap_folder' => 'INBOX',
-            'mail.smtp_username' => 'central@ites.mw',
-            'mail.smtp_password' => 'central-smtp-secret',
-            'mail.imap_username' => 'central@ites.mw',
-            'mail.imap_password' => 'central-imap-secret',
         ]);
     }
 
@@ -913,28 +816,6 @@ CSV;
             'imap_host' => 'mail.ites.mw',
             'imap_username' => ($owner?->id ?? 'shared').'@ites.mw',
             'imap_password' => 'secret',
-            'daily_limit' => 500,
-            'per_minute_limit' => 30,
-            'is_active' => true,
-            'is_default' => false,
-        ]);
-    }
-
-    private function centralAccount(string $email = 'info@itesmw.com'): EmailAccount
-    {
-        return EmailAccount::query()->create([
-            'user_id' => null,
-            'credential_source' => 'own',
-            'is_central' => true,
-            'name' => 'ITES central channel',
-            'email' => $email,
-            'from_name' => 'ITES',
-            'smtp_host' => 'mail.itesmw.com',
-            'smtp_username' => $email,
-            'smtp_password' => 'central-secret',
-            'imap_host' => 'mail.itesmw.com',
-            'imap_username' => $email,
-            'imap_password' => 'central-secret',
             'daily_limit' => 500,
             'per_minute_limit' => 30,
             'is_active' => true,

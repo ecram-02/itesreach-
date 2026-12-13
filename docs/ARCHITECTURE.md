@@ -82,7 +82,7 @@ Key relationships:
 
 ```
 Contact 1─* CampaignContact *─1 Campaign
-User 1─* EmailAccount (nullable owner; shared accounts have no owner)
+User 1─* EmailAccount (owned sending mailbox)
 Campaign *─1 EmailAccount
 Campaign has an optional EmailTemplate (legacy) and a pasted body_html
 Campaign *─1 FollowUpRule 1─* FollowUpStep
@@ -105,9 +105,9 @@ Invariants enforced by services and tests:
    details > recipients > review. The draft is only created once at least one eligible
    contact is selected.
 2. Campaign email is sent through the active `EmailAccount` selected in step one.
-   Non-administrators can select an identity they own or the administrator-enabled
-   central channel. Email is sent from the selected mailbox with that mailbox’s SMTP
-   credentials, and replies are read from the same mailbox over IMAP.
+   Users can select only a mailbox they own; there is no shared team sender. Email is
+   sent from the selected mailbox with that mailbox’s SMTP credentials, and replies are
+   read from the same mailbox over IMAP.
 3. A user launches a campaign (`CampaignSendingService::launch`).
 4. Validation: account active, pasted email body present, subject present, recipients exist.
 5. Campaign moves to `sending`; `QueueCampaignEmails` is queued.
@@ -152,21 +152,20 @@ Invariants enforced by services and tests:
 - Policies in `app/Policies` guard model actions; Livewire components call `authorize`.
 - Visibility scopes (`Campaign::visibleTo`, `Contact::visibleTo`) restrict non-global
   users to owned/assigned records.
-- Email accounts are owned by one user, unassigned, or flagged as the shared central
-  channel. Everyone lists and sends from their own identity. They may also select an
-  active central channel in the campaign wizard, but cannot view, edit, test, sync or
-  delete it; those actions stay administrator-only. Administrators can see and manage
-  every identity, but sending is limited to their own mailbox or the central channel,
-  never a colleague’s mailbox. Administrators can pre-create an identity for a
+- Email accounts are owned by one user. Everyone lists and sends from their own
+  identity only; there is no shared or central sender. Members cannot view, edit, test,
+  sync or delete another member's identity, and those actions stay administrator-only.
+  Administrators can see and manage every identity, but sending is limited to their own
+  mailbox, never a colleague’s mailbox. Administrators can pre-create an identity for a
   colleague and assign it to them. A user’s single `display_name` is the source of
-  truth for the sender name on every personal identity: the model keeps those
-  identities’ `from_name` values in sync when it changes, while central-channel
-  identities keep their own team-facing name. Only one account should be central at a
-  time; clearing the flag removes it from the wizard without disabling the account.
-- Personal identities store their own SMTP/IMAP credentials with
-  `credential_source = own`. The central SMTP/IMAP host, port and encryption settings
-  are shared, but usernames and passwords are per mailbox. Legacy shared identities
-  remain supported for administrators.
+  truth for the sender name on every identity: the model keeps `from_name` in sync when
+  it changes.
+- Personal identities store their own SMTP/IMAP credentials. The mail server host,
+  port and encryption settings are shared, but usernames and passwords are per mailbox.
+- System mail is separate from sending accounts. The administrator configures a single
+  system mailbox under Settings; it is used only for invitations, password resets and
+  other system messages. Its address is reserved and cannot be added as a campaign
+  sender.
 - Outreach Officers can create and launch their own campaigns but only view campaigns
   and contacts assigned to them.
 - `EnsureUserIsActive` logs out deactivated users on their next request.
@@ -186,6 +185,6 @@ Invariants enforced by services and tests:
 - ApexCharts and Inter are bundled by Vite; `npm run build` is required after frontend
   changes.
 - Navigation uses chevrons and breadcrumbs; arrow icons are not used.
-- Administrators configure the SMTP/IMAP server once under Settings > Mail server.
-  Colleagues then connect their own mailbox and can send from that identity or from an
-  administrator-enabled central channel.
+- Administrators configure the SMTP/IMAP server once under Settings > Mail server and
+  the invitation/password-reset mailbox under Settings > System email. Colleagues then
+  connect their own mailbox and send campaigns from that identity only.

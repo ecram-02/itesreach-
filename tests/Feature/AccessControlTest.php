@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Auth\ForgotPassword;
 use App\Models\User;
+use App\Services\ApplicationSettingsService;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -70,6 +71,14 @@ class AccessControlTest extends TestCase
 
     public function test_password_reset_requests_are_rate_limited(): void
     {
+        app(ApplicationSettingsService::class)->update([
+            'mail.smtp_host' => 'mail.itesmw.com',
+            'mail.smtp_port' => 587,
+            'mail.smtp_encryption' => 'tls',
+            'mail.system_email' => 'info@itesmw.com',
+            'mail.system_password' => 'system-secret',
+        ]);
+
         $email = 'rate-limit-'.Str::lower(Str::random(10)).'@example.test';
 
         $component = Livewire::test(ForgotPassword::class)->set('email', $email);

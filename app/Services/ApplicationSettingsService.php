@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ApplicationSetting;
-use App\Models\EmailAccount;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
@@ -129,21 +128,6 @@ class ApplicationSettingsService
                 'label' => 'SMTP encryption',
                 'description' => 'Enter tls, ssl or none.',
             ],
-            'mail.smtp_username' => [
-                'value' => '',
-                'type' => 'string',
-                'group' => 'Mail server',
-                'label' => 'Fallback SMTP username (optional)',
-                'description' => 'Only for a shared mailbox that is intentionally used by administrators. Team member identities use their own login and never this account.',
-            ],
-            'mail.smtp_password' => [
-                'value' => '',
-                'type' => 'password',
-                'group' => 'Mail server',
-                'label' => 'Fallback SMTP password (optional)',
-                'description' => 'Stored encrypted. Only used by an intentionally shared administrator mailbox. Leave blank to keep the current password.',
-                'encrypted' => true,
-            ],
             'mail.imap_host' => [
                 'value' => '',
                 'type' => 'string',
@@ -164,21 +148,6 @@ class ApplicationSettingsService
                 'label' => 'IMAP encryption',
                 'description' => 'Enter tls, ssl or none.',
             ],
-            'mail.imap_username' => [
-                'value' => '',
-                'type' => 'string',
-                'group' => 'Mail server',
-                'label' => 'Fallback IMAP username (optional)',
-                'description' => 'Only used by explicitly shared mailbox accounts.',
-            ],
-            'mail.imap_password' => [
-                'value' => '',
-                'type' => 'password',
-                'group' => 'Mail server',
-                'label' => 'Fallback IMAP password (optional)',
-                'description' => 'Stored encrypted. Only used by an explicitly shared mailbox. Leave blank to keep the current password.',
-                'encrypted' => true,
-            ],
             'mail.imap_folder' => [
                 'value' => 'INBOX',
                 'type' => 'string',
@@ -191,6 +160,28 @@ class ApplicationSettingsService
                 'group' => 'Mail server',
                 'label' => 'Webmail address',
                 'description' => 'Colleagues are sent here to sign in and create an app password for their own mailbox.',
+            ],
+            'mail.system_email' => [
+                'value' => '',
+                'type' => 'string',
+                'group' => 'System email',
+                'label' => 'System sender email',
+                'description' => 'Used for invitations, password resets and other system messages. It is never offered as a campaign sender.',
+            ],
+            'mail.system_name' => [
+                'value' => 'ITES',
+                'type' => 'string',
+                'group' => 'System email',
+                'label' => 'System sender name',
+                'description' => 'The name recipients see on invitations and password reset emails.',
+            ],
+            'mail.system_password' => [
+                'value' => '',
+                'type' => 'password',
+                'group' => 'System email',
+                'label' => 'System mailbox password',
+                'description' => 'Stored encrypted. Leave blank to keep the current password.',
+                'encrypted' => true,
             ],
             'followups.global_max' => [
                 'value' => '3',
@@ -369,65 +360,6 @@ class ApplicationSettingsService
         }
 
         Cache::forget(self::CACHE_KEY);
-        $this->syncSharedSenderIdentities();
-    }
-
-    /**
-     * Copy the current shared mailbox credentials onto identities that use them.
-     * This keeps central password rotations from leaving team identities stale.
-     */
-    public function syncSharedSenderIdentities(): int
-    {
-        $shared = $this->sharedMailboxCredentials();
-
-        if ($shared === null) {
-            return 0;
-        }
-
-        $count = 0;
-
-        EmailAccount::query()
-            ->where('credential_source', 'shared')
-            ->each(function (EmailAccount $account) use ($shared, &$count): void {
-                $account->forceFill($shared)->save();
-                $count++;
-            });
-
-        return $count;
-    }
-
-    /**
-     * @return array<string, string|int>|null
-     */
-    public function sharedMailboxCredentials(): ?array
-    {
-        $smtpHost = trim((string) $this->get('mail.smtp_host', ''));
-        $imapHost = trim((string) $this->get('mail.imap_host', ''));
-        $smtpUsername = trim((string) $this->get('mail.smtp_username', ''));
-        $smtpPassword = (string) ($this->secret('mail.smtp_password') ?? '');
-        $imapUsername = trim((string) $this->get('mail.imap_username', ''));
-        $imapPassword = (string) ($this->secret('mail.imap_password') ?? '');
-
-        if ($smtpHost === '' || $imapHost === '' || $smtpUsername === '' || $smtpPassword === '' || $imapUsername === '' || $imapPassword === '') {
-            return null;
-        }
-
-        $smtpEncryption = strtolower((string) $this->get('mail.smtp_encryption', 'tls'));
-        $imapEncryption = strtolower((string) $this->get('mail.imap_encryption', 'ssl'));
-
-        return [
-            'smtp_host' => $smtpHost,
-            'smtp_port' => max(1, $this->integer('mail.smtp_port', 587)),
-            'smtp_encryption' => in_array($smtpEncryption, ['tls', 'ssl', 'none'], true) ? $smtpEncryption : 'tls',
-            'smtp_username' => $smtpUsername,
-            'smtp_password' => $smtpPassword,
-            'imap_host' => $imapHost,
-            'imap_port' => max(1, $this->integer('mail.imap_port', 993)),
-            'imap_encryption' => in_array($imapEncryption, ['tls', 'ssl', 'none'], true) ? $imapEncryption : 'ssl',
-            'imap_username' => $imapUsername,
-            'imap_password' => $imapPassword,
-            'imap_folder' => (string) ($this->get('mail.imap_folder', 'INBOX') ?: 'INBOX'),
-        ];
     }
 
     /**
@@ -437,62 +369,24 @@ class ApplicationSettingsService
      *
      * @return array<string, string|int>|null
      */
-    public function centralServerDefaults(): ?array
+    public function mailServerDefaults(): ?array
     {
         $smtpHost = trim((string) $this->get('mail.smtp_host', ''));
         $imapHost = trim((string) $this->get('mail.imap_host', ''));
 
-        $fallback = null;
-
         if ($smtpHost === '' || $imapHost === '') {
-            $fallback = EmailAccount::query()
-                ->where('is_active', true)
-                ->whereNotNull('smtp_host')
-                ->whereNotNull('imap_host')
-                ->orderByDesc('is_default')
-                ->orderByDesc('last_smtp_tested_at')
-                ->first();
-        }
-
-        $smtp = null;
-
-        if ($smtpHost !== '') {
-            $smtp = [
-                'smtp_host' => $smtpHost,
-                'smtp_port' => max(1, $this->integer('mail.smtp_port', 587)),
-                'smtp_encryption' => $this->encryption($this->get('mail.smtp_encryption', 'tls'), 'tls'),
-            ];
-        } elseif ($fallback !== null) {
-            $smtp = [
-                'smtp_host' => $fallback->smtp_host,
-                'smtp_port' => max(1, (int) $fallback->smtp_port),
-                'smtp_encryption' => $this->encryption($fallback->smtp_encryption, 'tls'),
-            ];
-        }
-
-        $imap = null;
-
-        if ($imapHost !== '') {
-            $imap = [
-                'imap_host' => $imapHost,
-                'imap_port' => max(1, $this->integer('mail.imap_port', 993)),
-                'imap_encryption' => $this->encryption($this->get('mail.imap_encryption', 'ssl'), 'ssl'),
-                'imap_folder' => (string) ($this->get('mail.imap_folder', 'INBOX') ?: 'INBOX'),
-            ];
-        } elseif ($fallback !== null) {
-            $imap = [
-                'imap_host' => $fallback->imap_host,
-                'imap_port' => max(1, (int) $fallback->imap_port),
-                'imap_encryption' => $this->encryption($fallback->imap_encryption, 'ssl'),
-                'imap_folder' => (string) ($fallback->imap_folder ?: 'INBOX'),
-            ];
-        }
-
-        if ($smtp === null || $imap === null) {
             return null;
         }
 
-        return [...$smtp, ...$imap];
+        return [
+            'smtp_host' => $smtpHost,
+            'smtp_port' => max(1, $this->integer('mail.smtp_port', 587)),
+            'smtp_encryption' => $this->encryption($this->get('mail.smtp_encryption', 'tls'), 'tls'),
+            'imap_host' => $imapHost,
+            'imap_port' => max(1, $this->integer('mail.imap_port', 993)),
+            'imap_encryption' => $this->encryption($this->get('mail.imap_encryption', 'ssl'), 'ssl'),
+            'imap_folder' => (string) ($this->get('mail.imap_folder', 'INBOX') ?: 'INBOX'),
+        ];
     }
 
     private function encryption(mixed $value, string $fallback): string

@@ -170,10 +170,6 @@ class MailboxOnboardingTest extends TestCase
             'mail.imap_port' => 993,
             'mail.imap_encryption' => 'ssl',
             'mail.imap_folder' => 'INBOX',
-            'mail.smtp_username' => 'central@ites.mw',
-            'mail.smtp_password' => 'central-smtp-secret',
-            'mail.imap_username' => 'central@ites.mw',
-            'mail.imap_password' => 'central-imap-secret',
         ]);
     }
 }

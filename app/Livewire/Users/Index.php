@@ -5,6 +5,7 @@ namespace App\Livewire\Users;
 use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use App\Services\SystemMailConfigurator;
 use App\Services\UserInviter;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Support\Facades\Hash;
@@ -138,9 +139,15 @@ class Index extends Component
         $this->resetValidation();
     }
 
-    public function sendInvites(UserInviter $inviter): void
+    public function sendInvites(UserInviter $inviter, SystemMailConfigurator $systemMail): void
     {
         $this->authorize('create', User::class);
+
+        if (! $systemMail->configured()) {
+            $this->addError('inviteEmails', 'Configure the system sender under Settings > System email before inviting colleagues.');
+
+            return;
+        }
 
         $this->validate([
             'inviteEmails' => ['required', 'string', 'max:5000'],
@@ -306,6 +313,7 @@ class Index extends Component
         return view('livewire.users.index', [
             'users' => $users,
             'roles' => RoleCatalogue::names(),
+            'systemMailReady' => app(SystemMailConfigurator::class)->configured(),
         ]);
     }
 }

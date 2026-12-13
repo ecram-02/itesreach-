@@ -168,6 +168,16 @@
             </div>
         </div>
 
+        @if (! $systemMailReady)
+            <div class="alert alert-warning" style="margin-bottom: 16px;">
+                <x-icon name="alert-triangle" :size="15" />
+                <div>
+                    <strong>The system sender is not configured.</strong>
+                    Add the system email under <a href="{{ route('settings.index') }}" class="record-link"><strong>Settings <x-icon name="chevron-right" :size="11" /> System email</strong></a> before inviting colleagues.
+                </div>
+            </div>
+        @endif
+
         @if (! empty($inviteResults['failed']))
             <div class="alert alert-warning" role="alert" style="margin-bottom: 16px;">
                 <x-icon name="alert-circle" :size="15" />
@@ -218,7 +228,7 @@
 
         <x-slot:footer>
             <button type="button" class="button button-secondary" wire:click="closeInvite">Cancel</button>
-            <button type="button" class="button button-primary" wire:click="sendInvites" wire:loading.attr="disabled" wire:target="sendInvites">
+            <button type="button" class="button button-primary" wire:click="sendInvites" wire:loading.attr="disabled" wire:target="sendInvites" @disabled(! $systemMailReady)>
                 <span wire:loading.remove wire:target="sendInvites" class="inline">
                     <x-icon name="send" :size="14" />
                     Send invitations

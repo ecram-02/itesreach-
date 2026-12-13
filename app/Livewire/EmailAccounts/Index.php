@@ -36,8 +36,6 @@ class Index extends Component
 
     public bool $is_active = true;
 
-    public bool $is_central = false;
-
     public bool $showWebmailGuide = false;
 
     public bool $showGuideImages = false;
@@ -69,7 +67,6 @@ class Index extends Component
         $this->user_id = auth()->id();
         $this->from_name = auth()->user()->displayName();
         $this->is_active = true;
-        $this->is_central = false;
         $this->showWebmailGuide = ! $this->canManageServer;
 
         if (! $this->canManageServer) {
@@ -81,7 +78,7 @@ class Index extends Component
 
     public function updatedUserId(mixed $value): void
     {
-        if (! $this->canManageServer || $this->is_central) {
+        if (! $this->canManageServer) {
             return;
         }
 
@@ -96,31 +93,6 @@ class Index extends Component
         }
     }
 
-    public function updatedIsCentral(mixed $value): void
-    {
-        if (! $this->canManageServer) {
-            $this->is_central = false;
-
-            return;
-        }
-
-        if ((bool) $value) {
-            $this->user_id = null;
-
-            if (trim($this->from_name) === '') {
-                $this->from_name = 'ITES Outreach';
-            }
-
-            return;
-        }
-
-        if ($this->user_id === null) {
-            $this->user_id = auth()->id();
-        }
-
-        $this->from_name = auth()->user()->displayName();
-    }
-
     public function openEdit(int $accountId): void
     {
         $account = EmailAccount::query()->findOrFail($accountId);
@@ -128,14 +100,11 @@ class Index extends Component
 
         $this->resetValidation();
         $this->editing = $account;
-        $this->user_id = $account->user_id ?? ($account->is_central ? null : auth()->id());
+        $this->user_id = $account->user_id ?? auth()->id();
         $this->email = $account->email;
-        $this->from_name = $account->is_central
-            ? $account->from_name
-            : (User::query()->find($this->user_id)?->displayName() ?? $account->from_name);
+        $this->from_name = User::query()->find($this->user_id)?->displayName() ?? $account->from_name;
         $this->mailbox_password = '';
         $this->is_active = $account->is_active;
-        $this->is_central = $account->is_central;
         $this->showWebmailGuide = false;
         $this->showForm = true;
     }
@@ -245,28 +214,24 @@ class Index extends Component
         $this->authorize($this->editing ? 'update' : 'create', $this->editing ?? EmailAccount::class);
 
         $settings = app(ApplicationSettingsService::class);
-        $defaults = $settings->centralServerDefaults();
+        $defaults = $settings->mailServerDefaults();
 
         if ($defaults === null) {
-            $this->addError('email', 'The central mail server is not connected yet. Ask an administrator to complete Settings > Mail server before adding a sender identity.');
+            $this->addError('email', 'The mail server is not connected yet. Ask an administrator to complete Settings > Mail server before adding a sender identity.');
 
             return;
         }
 
-        $isCentral = $this->canManageServer && (bool) $this->is_central;
-        $userId = $isCentral
-            ? null
-            : ($this->canManageServer ? (int) ($this->user_id ?: auth()->id()) : auth()->id());
-        $assignedUser = $userId !== null ? User::query()->find($userId) : null;
+        $userId = $this->canManageServer ? (int) ($this->user_id ?: auth()->id()) : (int) auth()->id();
+        $assignedUser = User::query()->find($userId);
 
-        if (! $isCentral && $assignedUser === null) {
+        if ($assignedUser === null) {
             $this->addError('user_id', 'Choose the colleague who owns this mailbox.');
 
             return;
         }
 
         $passwordRequired = $this->editing === null
-            || $this->editing->credential_source === 'shared'
             || blank($this->editing->smtp_password)
             || blank($this->editing->imap_password)
             || strcasecmp(trim($this->email), $this->editing->email) !== 0;
@@ -274,33 +239,36 @@ class Index extends Component
         $validated = $this->validate([
             'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
-            'from_name' => [$isCentral ? 'required' : 'nullable', 'string', 'max:120'],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
             'is_active' => ['boolean'],
-            'is_central' => ['boolean'],
         ], [
             'mailbox_password.required' => 'Enter the password for this mailbox. It is used to send email and read replies.',
         ]);
 
         $email = trim($validated['email']);
-        $senderName = $isCentral
-            ? trim((string) ($validated['from_name'] ?? ''))
-            : $assignedUser->displayName();
+        $systemEmail = trim((string) $settings->get('mail.system_email', ''));
+
+        if ($systemEmail !== '' && strcasecmp($email, $systemEmail) === 0) {
+            $this->addError('email', 'This address is reserved for system email and cannot be used as a campaign sender.');
+
+            return;
+        }
+
+        $senderName = $assignedUser->displayName();
 
         if ($senderName === '') {
-            $this->addError('from_name', 'Enter the display name recipients will see.');
+            $this->addError('from_name', 'The mailbox owner needs a display name before this mailbox can be saved.');
 
             return;
         }
 
         $values = [
             'user_id' => $userId,
-            'name' => $assignedUser?->name ?? $senderName,
+            'name' => $assignedUser->name,
             'email' => $email,
             'from_name' => $senderName,
             'reply_to' => $this->editing?->reply_to,
             'is_active' => (bool) $validated['is_active'],
-            'is_central' => $isCentral,
             'credential_source' => 'own',
             'smtp_host' => $defaults['smtp_host'],
             'smtp_port' => $defaults['smtp_port'],
@@ -337,13 +305,6 @@ class Index extends Component
         if ($this->mailbox_password !== '') {
             $values['smtp_password'] = $this->mailbox_password;
             $values['imap_password'] = $this->mailbox_password;
-        }
-
-        if ($isCentral) {
-            EmailAccount::query()
-                ->whereKeyNot($this->editing?->id ?? 0)
-                ->where('is_central', true)
-                ->update(['is_central' => false]);
         }
 
         $auditKeys = array_values(array_diff(array_keys($values), ['smtp_password', 'imap_password']));
@@ -463,43 +424,6 @@ class Index extends Component
         $this->dispatch('notify', type: 'success', message: $account->is_active ? 'Account activated.' : 'Account disabled.');
     }
 
-    public function toggleCentralChannel(int $accountId): void
-    {
-        $account = EmailAccount::query()->findOrFail($accountId);
-        abort_unless(auth()->user()->can('email_accounts.manage'), 403);
-
-        if ($account->is_central) {
-            $account->update(['is_central' => false]);
-            app(AuditLogger::class)->log('email_account.central_channel_disabled', $account);
-
-            $this->dispatch('notify', type: 'success', message: 'The central channel is switched off. Colleagues can no longer choose '.$account->email.' as a sender.');
-
-            return;
-        }
-
-        if (! $account->is_active) {
-            $this->dispatch('notify', type: 'warning', message: 'Activate this account before offering it to colleagues as the central channel.');
-
-            return;
-        }
-
-        if ($account->user_id !== null) {
-            $this->dispatch('notify', type: 'warning', message: 'This mailbox belongs to one colleague. Remove the assignment first if it should become the shared central channel.');
-
-            return;
-        }
-
-        EmailAccount::query()
-            ->whereKeyNot($account->id)
-            ->where('is_central', true)
-            ->update(['is_central' => false]);
-
-        $account->update(['is_central' => true, 'user_id' => null]);
-        app(AuditLogger::class)->log('email_account.central_channel_enabled', $account);
-
-        $this->dispatch('notify', type: 'success', message: $account->email.' is now the central channel. Every colleague can choose it when sending a campaign.');
-    }
-
     public function delete(int $accountId): void
     {
         $account = EmailAccount::query()->findOrFail($accountId);
@@ -513,13 +437,12 @@ class Index extends Component
     public function render()
     {
         $settings = app(ApplicationSettingsService::class);
-        $mailDefaults = $settings->centralServerDefaults();
+        $mailDefaults = $settings->mailServerDefaults();
 
         return view('livewire.email-accounts.index', [
             'accounts' => EmailAccount::query()
                 ->manageableBy(auth()->user())
                 ->with('user')
-                ->orderByDesc('is_central')
                 ->orderByDesc('is_default')
                 ->orderBy('name')
                 ->get(),

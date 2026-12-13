@@ -23,8 +23,8 @@
         <div class="alert alert-warning">
             <x-icon name="alert-triangle" :size="15" />
             <div>
-                <strong>No sending channel is available.</strong>
-                Connect your own mailbox, or ask an administrator to switch on the central channel. Once a channel is ready, return here to send.
+                <strong>No sending mailbox is connected.</strong>
+                Connect your own mailbox before creating a campaign.
                 <a href="{{ route('email-accounts.index') }}" class="link-button" style="margin-left:3px;">
                     {{ auth()->user()->can('email_accounts.manage') ? 'Configure a sending account' : 'Add my sender identity' }}
                 </a>.
@@ -105,62 +105,10 @@
                 <div class="stack">
                     <x-panel title="Sending setup" class="form-panel">
                         <div class="form-grid" style="grid-template-columns: minmax(0,1fr);">
-                            @if ($centralAccount)
-                                <div class="field">
-                                    <span class="field-label">Sending channel <span class="field-required" aria-hidden="true">*</span></span>
-                                    <div class="channel-options">
-                                        <label class="channel-option {{ $sender_channel === 'personal' ? 'is-selected' : '' }}">
-                                            <input type="radio" wire:model.live="sender_channel" value="personal">
-                                            <span class="channel-option-copy">
-                                                <strong>{{ auth()->user()->can('email_accounts.manage') ? 'Standard mailbox' : 'My email' }}</strong>
-                                                <small>
-                                                    @if ($personalAccounts->isNotEmpty())
-                                                        Send from {{ $personalAccounts->first()->email }} and read replies from that inbox.
-                                                    @else
-                                                        No personal mailbox is connected yet.
-                                                    @endif
-                                                </small>
-                                            </span>
-                                            <span class="badge">{{ auth()->user()->can('email_accounts.manage') ? 'Standard' : 'Personal' }}</span>
-                                        </label>
-
-                                        <label class="channel-option {{ $sender_channel === 'central' ? 'is-selected' : '' }}">
-                                            <input type="radio" wire:model.live="sender_channel" value="central">
-                                            <span class="channel-option-copy">
-                                                <strong>{{ $centralAccount->email }}</strong>
-                                                <small>{{ $centralAccount->from_name }} · Shared central channel for the whole team.</small>
-                                            </span>
-                                            <span class="badge badge-teal">Central</span>
-                                        </label>
-                                    </div>
-                                    @error('sender_channel') <p class="field-error">{{ $message }}</p> @enderror
-                                </div>
-
-                                @if ($sender_channel === 'personal')
-                                    @if ($personalAccounts->isEmpty())
-                                        <div class="alert alert-warning" style="margin: 0;">
-                                            <x-icon name="alert-triangle" :size="14" />
-                                            <div>
-                                                <strong>No personal mailbox connected.</strong>
-                                                <a href="{{ route('email-accounts.index') }}" class="record-link">Add your sender identity</a> to send from your own address, or choose the central channel above.
-                                            </div>
-                                        </div>
-                                    @elseif ($personalAccounts->count() > 1)
-                                        <x-field label="Which mailbox" name="email_account_id" required hint="Replies are tracked from the mailbox you choose.">
-                                            <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
-                                                @foreach ($personalAccounts as $emailAccount)
-                                                    <option value="{{ $emailAccount->id }}">{{ $emailAccount->from_name }} · {{ $emailAccount->email }}</option>
-                                                @endforeach
-                                            </select>
-                                        </x-field>
-                                    @else
-                                        @error('email_account_id') <p class="field-error">{{ $message }}</p> @enderror
-                                    @endif
-                                @endif
-                            @elseif ($accounts->isEmpty())
+                            @if ($accounts->isEmpty())
                                 <p class="muted-small" style="margin: 0;">No mailbox is connected yet. Add your sender identity to choose where this campaign is sent from.</p>
                             @else
-                                <x-field label="Sender identity" name="email_account_id" required hint="Campaign email is sent from this mailbox, and replies are read from the same inbox.">
+                                <x-field label="Sender identity" name="email_account_id" required hint="Campaign email is sent from your own mailbox, and replies are read from the same inbox.">
                                     <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
                                         <option value="">Choose a sender</option>
                                         @foreach ($accounts as $emailAccount)

@@ -45,7 +45,7 @@
         <div class="alert alert-warning" style="margin-bottom: 18px;">
             <x-icon name="alert-triangle" :size="15" />
             <div>
-                <strong>The central mail server is not connected yet.</strong>
+                <strong>The mail server is not connected yet.</strong>
                 @if ($canManageServer)
                     Enter the SMTP and IMAP server addresses under <a href="{{ route('settings.index') }}" class="record-link"><strong>Settings <x-icon name="chevron-right" :size="11" /> Mail server</strong></a> before adding an identity.
                 @else
@@ -82,10 +82,9 @@
                                 <span class="record-identity-copy">
                                     <strong style="font-size:12.5px;">
                                         {{ $account->name }}
-                                        @if ($account->is_central)<span class="badge badge-teal">Central channel</span>@endif
                                         @if ($account->is_default)<span class="badge badge-blue">Default</span>@endif
                                         @if ($account->user_id === null)
-                                            <span class="badge">Shared</span>
+                                            <span class="badge">Unassigned</span>
                                         @else
                                             <span class="badge badge-teal">{{ $account->isOwnedBy(auth()->user()) ? 'Mine' : ($account->user?->displayName() ?? 'Team member') }}</span>
                                         @endif
@@ -109,12 +108,6 @@
                                     </button>
                                 @endcan
                                 @can('update', $account)
-                                    @if ($canManageServer && $account->is_active && ($account->user_id === null || $account->is_central))
-                                        <button type="button" class="button button-secondary button-small" wire:click="toggleCentralChannel({{ $account->id }})">
-                                            <x-icon name="users" :size="12" />
-                                            {{ $account->is_central ? 'Switch off team channel' : 'Offer to team' }}
-                                        </button>
-                                    @endif
                                     <button type="button" class="button button-secondary button-small" wire:click="toggleActive({{ $account->id }})">{{ $account->is_active ? 'Disable' : 'Enable' }}</button>
                                     <button type="button" class="button button-ghost button-small button-icon" wire:click="openEdit({{ $account->id }})" aria-label="Edit {{ $account->name }}"><x-icon name="edit" :size="14" /></button>
                                     @can('delete', $account)
@@ -230,7 +223,7 @@
             <div class="form-grid">
                 @if ($canManageServer)
                     <x-field label="Mailbox owner" name="user_id" required hint="The colleague who will send campaigns from this mailbox.">
-                        <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id" @disabled($is_central)>
+                        <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id">
                             @foreach ($users as $user)
                                 <option value="{{ $user->id }}">{{ $user->displayName() }} · {{ $user->email }}</option>
                             @endforeach
@@ -240,16 +233,10 @@
                 <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The colleague’s mailbox address. It is also the SMTP and IMAP username.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
                     <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
                 </x-field>
-                @if ($is_central)
-                    <x-field label="Display name" name="from_name" required hint="Shown to recipients for this shared team channel.">
-                        <input id="from_name" type="text" class="form-control @error('from_name') is-invalid @enderror" wire:model="from_name">
-                    </x-field>
-                @else
-                    <x-field label="Display name" name="from_name" hint="Taken automatically from the mailbox owner’s profile. Administrators can update it under Users; colleagues can change it in My profile.">
-                        <input id="from_name" type="text" class="form-control" value="{{ $from_name }}" readonly aria-readonly="true">
-                    </x-field>
-                @endif
-                <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
+                <x-field label="Display name" name="from_name" hint="Taken automatically from the mailbox owner’s profile. Administrators can update it under Users; colleagues can change it in My profile.">
+                    <input id="from_name" type="text" class="form-control" value="{{ $from_name }}" readonly aria-readonly="true">
+                </x-field>
+                <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
                     <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
                 </x-field>
             </div>
@@ -259,12 +246,6 @@
                     <input type="checkbox" wire:model="is_active">
                     <span class="form-check-copy"><strong>Active</strong><small>Inactive mailboxes cannot be selected for new campaigns.</small></span>
                 </label>
-                @if ($canManageServer)
-                    <label class="form-check">
-                        <input type="checkbox" wire:model.live="is_central">
-                        <span class="form-check-copy"><strong>Offer to the whole team</strong><small>Every colleague can choose this mailbox as a shared sending channel. Only administrators can edit or test it.</small></span>
-                    </label>
-                @endif
             </div>
         </div>
 
@@ -273,7 +254,7 @@
                 <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
                 <div>
                     @if ($mailServerReady)
-                        <strong>{{ $canManageServer ? 'Server settings are managed centrally.' : 'Your own mailbox, centrally connected.' }}</strong>
+                        <strong>{{ $canManageServer ? 'Server settings are managed once by an administrator.' : 'Your own mailbox on the configured server.' }}</strong>
                         @if ($canManageServer)
                             The SMTP and IMAP addresses come from Settings &rsaquo; Mail server. Each mailbox only needs its own email and app password.
                         @else
@@ -286,7 +267,7 @@
                             </div>
                         @endif
                     @else
-                        <strong>The central server is not configured.</strong>
+                        <strong>The mail server is not configured.</strong>
                         An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
                     @endif
                 </div>

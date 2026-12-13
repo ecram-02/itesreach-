@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ApplicationSettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,6 @@ class EmailAccount extends Model
     protected $fillable = [
         'user_id',
         'credential_source',
-        'is_central',
         'name',
         'email',
         'from_name',
@@ -63,7 +63,6 @@ class EmailAccount extends Model
             'max_concurrency' => 'integer',
             'is_active' => 'boolean',
             'is_default' => 'boolean',
-            'is_central' => 'boolean',
             'last_smtp_tested_at' => 'datetime',
             'last_imap_synced_at' => 'datetime',
         ];
@@ -97,19 +96,18 @@ class EmailAccount extends Model
     /**
      * Accounts that may be selected as a campaign sender.
      *
-     * Everyone sends from their own mailbox or from the administrator-enabled
-     * central channel. Managing a colleague's account never lets another
-     * person send from that mailbox.
+     * Everyone sends from their own mailbox. Managing a colleague's account
+     * never lets another person send from that mailbox. The system mailbox is
+     * reserved for invitations and password resets, even if an old sending
+     * account still points at the same address.
      */
     public function scopeAvailableTo(Builder $query, User $user): Builder
     {
-        return $query->where(function (Builder $builder) use ($user): void {
-            $builder->where('user_id', $user->id)
-                ->orWhere(function (Builder $central): void {
-                    $central->where('is_central', true)
-                        ->where('is_active', true);
-                });
-        });
+        $systemEmail = trim((string) app(ApplicationSettingsService::class)->get('mail.system_email', ''));
+
+        return $query
+            ->where('user_id', $user->id)
+            ->when($systemEmail !== '', fn (Builder $builder) => $builder->whereRaw('LOWER(email) <> ?', [mb_strtolower($systemEmail)]));
     }
 
     /**
@@ -124,16 +122,6 @@ class EmailAccount extends Model
         return $query->where('user_id', $user->id);
     }
 
-    public function scopeCentral(Builder $query): Builder
-    {
-        return $query->where('is_central', true);
-    }
-
-    public function isCentral(): bool
-    {
-        return (bool) $this->is_central;
-    }
-
     public function scopeOwnedBy(Builder $query, User $user): Builder
     {
         return $query->where('user_id', $user->id);
@@ -142,11 +130,6 @@ class EmailAccount extends Model
     public function isOwnedBy(User $user): bool
     {
         return $this->user_id !== null && $this->user_id === $user->id;
-    }
-
-    public function usesSharedCredentials(): bool
-    {
-        return $this->credential_source === 'shared';
     }
 
     public function scopeConfigured($query)

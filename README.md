@@ -29,7 +29,7 @@ live campaign performance plus daily and weekly reports.
 | Responses | `/responses` | Incoming replies, manual campaign matching, dismiss/needs-review |
 | Reports | `/reports` | Live campaign performance; daily, weekly and per-campaign PDF/Excel exports |
 | Analytics | `/analytics` | Period comparisons, sending and response charts |
-| Sending accounts | `/email-accounts` | Personal mailbox identities on a centrally configured SOGo server, optional shared central channel, connection tests and mailbox sync |
+| Sending accounts | `/email-accounts` | Personal mailbox identities on the configured SOGo server, connection tests and mailbox sync |
 | Suppressions | `/suppressions` | Global suppression list with contact status synchronisation |
 | Users | `/users` | User administration with self-protection rules |
 | Roles | `/roles` | Role and granular permission editor |
@@ -115,8 +115,11 @@ Permissions are granular (`campaigns.*`, `contacts.*`, `reports.*`, `settings.*`
 
 Administrators open **Users → Invite colleagues**, paste one or more email addresses,
 choose a role and send. Each colleague receives a branded, single-use link to set their
-own password. Invitations expire after **120 minutes** by default; change the default
-under **Settings → Access** or override it for a single batch in the invite dialog.
+own password. Invitations and password resets are sent from the administrator-configured
+**System email** mailbox (for example `info@itesmw.com`); configure it under
+**Settings → System email** before inviting anyone. Invitations expire after
+**120 minutes** by default; change the default under **Settings → Access** or override
+it for a single batch in the invite dialog.
 New accounts receive the selected role and confirm their display name while setting
 their password; they can change it later from **My profile**. Existing accounts keep
 their current role.
@@ -139,18 +142,12 @@ name never has to be retyped for each mailbox.
 
 Administrators can also prepare a colleague’s identity in advance by choosing the
 colleague under **Mailbox owner**, then entering their mailbox email and app password
-once. Server addresses come from the central mail settings, and the sender display name
+once. Server addresses come from **Settings → Mail server**, and the sender display name
 comes from the colleague’s profile; the administrator never types SMTP or IMAP hosts
-for an individual mailbox. Administrators
-manage every sender account but can send campaigns only from their own mailbox or an
-enabled central channel, never from a colleague’s mailbox. Administrators can offer one
-active, unassigned mailbox as the **central channel** using **Offer to team**; while it
-is enabled every colleague can choose it when sending a campaign, but only
-administrators can view, edit, test or sync its credentials. Switching the channel off
-immediately removes it from the wizard without deleting or disabling the account.
-If no central server address is configured, Reach falls back to the server used by the
-default sending account. Each identity has SMTP and IMAP connection tests, status
-timestamps and per-account limits.
+for an individual mailbox. Every campaign is sent from the signed-in colleague’s own
+mailbox; there is no shared team sender. Administrators manage every sender account but
+can send campaigns only from their own mailbox, never from a colleague’s mailbox. Each
+identity has SMTP and IMAP connection tests, status timestamps and per-account limits.
 
 Campaigns keep an audit-friendly record of **who created them, when, who owns them, the
 audience and the sending mailbox**. These details appear on the campaign page, campaign
@@ -169,10 +166,10 @@ contacts list and the campaign recipient picker can both filter by category.
 > mailbox inbox, open tracking and reply matching were verified end-to-end against
 > `mail.itesmw.com` using the configured ITES mailbox. Each colleague still needs
 > their own mailbox app password under `/email-accounts`; run "Test SMTP" and
-> "Test IMAP" before their first campaign. The shared central channel becomes
-> available to the team only after an administrator adds it with the central
-> mailbox's app password. A personal identity authenticates as the same mailbox
-> address it sends from, so no From-alias permission is required from the mail server.
+> "Test IMAP" before their first campaign. A personal identity authenticates as the
+> same mailbox address it sends from, so no From-alias permission is required from the
+> mail server. Invitations and password resets use the separate **System email**
+> mailbox configured by an administrator.
 
 ## Scheduled automation
 

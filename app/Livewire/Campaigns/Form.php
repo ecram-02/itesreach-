@@ -41,8 +41,6 @@ class Form extends Component
 
     public ?int $email_account_id = null;
 
-    public string $sender_channel = 'personal';
-
     public ?int $follow_up_rule_id = null;
 
     public ?int $owner_id = null;
@@ -107,8 +105,6 @@ class Form extends Component
                 'daily_limit_override' => $campaign->daily_limit_override,
             ]);
 
-            $this->sender_channel = $campaign->emailAccount?->is_central ? 'central' : 'personal';
-
             return;
         }
 
@@ -127,12 +123,7 @@ class Form extends Component
             ->orderBy('name')
             ->get();
 
-        $selectedAccount = $accounts->firstWhere('user_id', $user->id)
-            ?? $accounts->firstWhere('is_central', true)
-            ?? $accounts->first();
-
-        $this->email_account_id = $selectedAccount?->id;
-        $this->sender_channel = $selectedAccount?->is_central ? 'central' : 'personal';
+        $this->email_account_id = $accounts->first()?->id;
 
         $this->follow_up_rule_id = FollowUpRule::query()
             ->where('is_active', true)
@@ -175,35 +166,6 @@ class Form extends Component
     {
         $this->resetValidation();
         $this->step = max(1, $this->step - 1);
-    }
-
-    public function updatedSenderChannel(string $value): void
-    {
-        $this->resetValidation('email_account_id');
-
-        $accounts = EmailAccount::query()
-            ->availableTo(auth()->user())
-            ->where('is_active', true)
-            ->orderByDesc('is_default')
-            ->orderBy('name')
-            ->get();
-
-        if ($value === 'central') {
-            $centralId = $accounts->firstWhere('is_central', true)?->id;
-
-            if ($centralId !== null) {
-                $this->email_account_id = $centralId;
-            }
-
-            return;
-        }
-
-        $current = $accounts->firstWhere('id', $this->email_account_id);
-
-        if ($current === null || $current->is_central) {
-            $this->email_account_id = $accounts->firstWhere('user_id', auth()->id())?->id
-                ?? $accounts->firstWhere('is_central', false)?->id;
-        }
     }
 
     public function selectCurrentPage(): void
@@ -361,7 +323,6 @@ class Form extends Component
             'subject' => ['required', 'string', 'max:255'],
             'body_html' => ['required', 'string', 'max:200000'],
             'email_account_id' => ['required', 'integer', Rule::exists('email_accounts', 'id')->where('is_active', true)],
-            'sender_channel' => ['required', Rule::in(['personal', 'central'])],
             'follow_up_rule_id' => ['nullable', 'integer', Rule::exists('follow_up_rules', 'id')],
             'owner_id' => ['required', 'integer', Rule::exists('users', 'id')],
             'start_date' => ['nullable', 'date'],
@@ -416,16 +377,6 @@ class Form extends Component
                 'email_account_id' => 'Choose an active sending account that is available to you.',
             ]);
         }
-
-        if ((bool) $accountAvailable->is_central !== ($validated['sender_channel'] === 'central')) {
-            throw ValidationException::withMessages([
-                'email_account_id' => $validated['sender_channel'] === 'central'
-                    ? 'The central channel is not available. Choose your own email instead, or ask an administrator to switch the central channel on.'
-                    : 'Choose one of your own mailboxes, or select the central channel explicitly.',
-            ]);
-        }
-
-        unset($validated['sender_channel']);
 
         return $validated;
     }
@@ -515,8 +466,6 @@ class Form extends Component
 
         return view('livewire.campaigns.form', [
             'accounts' => $accounts,
-            'personalAccounts' => $accounts->where('is_central', false)->values(),
-            'centralAccount' => $accounts->firstWhere('is_central', true),
             'previewBody' => EmailBody::prepare($this->body_html),
             'rules' => FollowUpRule::query()->where('is_active', true)->with('steps')->orderByDesc('is_default')->orderBy('name')->get(),
             'owners' => auth()->user()->can('campaigns.view.all')

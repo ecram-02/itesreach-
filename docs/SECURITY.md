@@ -14,10 +14,9 @@
 - SMTP/IMAP hostnames, ports and encryption are application settings managed with
   `settings.manage`. They are not secrets, but changing them affects every identity
   that relies on the shared server.
-- Optional fallback SMTP/IMAP usernames and passwords live in the same settings table
-  for an intentionally shared administrator mailbox. They use the `encrypted` cast,
-  are excluded from the cached settings payload and are never returned to the settings
-  form. Personal colleague identities do not use or inherit these credentials.
+- The system mailbox password lives in the settings table with the `encrypted` cast,
+  is excluded from the cached settings payload and is never returned to the settings
+  form. It is used only for invitations and password resets, never for campaigns.
 - `APP_KEY` must be backed up with the database. Without it, stored mail passwords
   cannot be decrypted and every account must be re-entered.
 - Audit records redact secret-like keys (`password`, `token`, `secret`, `key`) before
@@ -45,16 +44,19 @@
 - Non-global users only see campaigns they own/are assigned to, and contacts assigned
   to them (`visibleTo` scopes). Query scoping is applied in list, detail, export and
   dashboard paths.
-- Sender identities are owned by one user, unassigned, or flagged as the central
-  channel. Team members with `email_accounts.use` connect their own mailbox email and
-  password once; the central settings provide only the server host, port and
-  encryption. This makes the From address match the authenticated mailbox and lets
-  reply detection read the correct inbox. Members cannot view, edit, delete, test or
-  sync another member's identity. They may select an active central channel in the
-  campaign wizard, but its credentials remain administrator-only. Campaign validation
-  re-checks that the selected account is active and either owned by the member or
-  currently enabled as central. Administrators can pre-create and assign an identity to
-  a colleague.
+- Sender identities are owned by one user. Team members with `email_accounts.use`
+  connect their own mailbox email and password once; the shared mail settings provide
+  only the server host, port and encryption. This makes the From address match the
+  authenticated mailbox and lets reply detection read the correct inbox. Members cannot
+  view, edit, delete, test or sync another member's identity, and campaigns can only be
+  sent from the signed-in member's own mailbox. Campaign validation re-checks that the
+  selected account is active and owned by that member. Administrators can pre-create
+  and assign an identity to a colleague, but cannot send from it.
+- A separate **System email** mailbox is configured by an administrator under
+  Settings. It is used only for invitations, password resets and other system
+  messages. Its password is encrypted, and it is never stored as a sending account or
+  offered in the campaign wizard. The address is reserved so it cannot be added as a
+  campaign sender.
 - The **System Administrator** role is locked: it cannot be deleted, renamed away, or
   have permissions removed. Accounts holding the System Administrator role cannot be
   deleted, and users cannot deactivate or delete their own account through the UI.
