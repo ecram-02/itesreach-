@@ -50,7 +50,6 @@ class MailboxOnboardingTest extends TestCase
             ->assertSet('showWebmailGuide', true)
             ->call('continueToIdentityForm')
             ->assertSet('showWebmailGuide', false)
-            ->set('name', 'Officer outreach mailbox')
             ->set('from_name', 'Outreach Officer')
             ->set('mailbox_password', 'app-password-secret')
             ->call('save')

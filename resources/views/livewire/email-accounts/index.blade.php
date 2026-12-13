@@ -3,7 +3,7 @@
         eyebrow="Outreach"
         :title="$canManageServer ? 'Sending accounts' : 'Sender identities'"
         :description="$canManageServer
-            ? 'Add each colleague’s mailbox, or offer one mailbox as the shared team channel.'
+            ? 'Connect each colleague’s mailbox using the server configured in Settings. Everyone sends from their own address.'
             : 'Connect your mailbox so campaigns send from you and replies return here.'"
     >
         <x-slot:actions>
@@ -46,7 +46,11 @@
             <x-icon name="alert-triangle" :size="15" />
             <div>
                 <strong>The central mail server is not connected yet.</strong>
-                Ask an administrator to enter the SMTP and IMAP server addresses under <strong>Settings <x-icon name="chevron-right" :size="11" /> Mail server</strong> before adding an identity.
+                @if ($canManageServer)
+                    Enter the SMTP and IMAP server addresses under <a href="{{ route('settings.index') }}" class="record-link"><strong>Settings <x-icon name="chevron-right" :size="11" /> Mail server</strong></a> before adding an identity.
+                @else
+                    Ask an administrator to enter the SMTP and IMAP server addresses under <strong>Settings <x-icon name="chevron-right" :size="11" /> Mail server</strong> before adding an identity.
+                @endif
             </div>
         </div>
     @endif
@@ -57,7 +61,7 @@
                 icon="server"
                 :title="$canManageServer ? 'No sending identities configured' : 'No sender identity yet'"
                 :description="$canManageServer
-                    ? 'Add a mailbox with its own SMTP and IMAP credentials so replies are tracked correctly.'
+                    ? 'Add a colleague’s mailbox so they can send campaigns from their own address.'
                     : 'Add your own mailbox email and password. Campaigns will be sent from you.'"
             >
                 @can('create', App\Models\EmailAccount::class)
@@ -152,14 +156,13 @@
         :title="$showWebmailGuide && ! $editing
             ? 'Connect your mailbox'
             : ($canManageServer
-                ? ($editing ? 'Edit mailbox identity' : 'New mailbox identity')
+                ? ($editing ? 'Edit sending account' : 'Add sending account')
                 : ($editing ? 'Edit sender identity' : 'Add my sender identity'))"
         :description="$showWebmailGuide && ! $editing
             ? 'Create a mailbox app password first, then come back to connect your sender identity.'
             : ($canManageServer
-                ? 'Use the colleague’s own mailbox credentials so outgoing email is sent from them and replies are found in their inbox. Passwords are encrypted at rest.'
-                : 'Use your own mailbox. Email is sent from this address and replies are read from the same inbox. Your password is encrypted and never shown again.')"
-        size="wide"
+                ? 'Enter the colleague’s mailbox email and app password. The server addresses come from Settings > Mail server.'
+                : 'Use your own mailbox. Email is sent from this address and replies are read from the same inbox.')"
     >
         @if ($showWebmailGuide && ! $editing)
             <div class="webmail-guide">
@@ -223,152 +226,66 @@
 
         @if (! $showWebmailGuide || $editing)
         <div class="form-section">
-            <h3 class="form-section-title">Sender identity</h3>
+            <h3 class="form-section-title">Mailbox</h3>
             <div class="form-grid">
                 @if ($canManageServer)
-                    <x-field label="Assigned to" name="user_id" optional hint="Choose a colleague so this mailbox appears in their campaign wizard. Leave blank for administrator-only sending or for a central team channel.">
-                        <select class="form-select @error('user_id') is-invalid @enderror" wire:model="user_id" @disabled($is_central)>
-                            <option value="">Shared · administrators only</option>
+                    <x-field label="Mailbox owner" name="user_id" required hint="The colleague who will send campaigns from this mailbox.">
+                        <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id" @disabled($is_central)>
                             @foreach ($users as $user)
                                 <option value="{{ $user->id }}">{{ $user->name }} · {{ $user->email }}</option>
                             @endforeach
                         </select>
                     </x-field>
                 @endif
-                <x-field label="Account name" name="name" required hint="Internal label, for example “My outreach mailbox”.">
-                    <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name">
-                </x-field>
-                <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The mailbox address used for SMTP and IMAP.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
+                <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The colleague’s mailbox address. It is also the SMTP and IMAP username.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
                     <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
                 </x-field>
                 <x-field label="Display name" name="from_name" required hint="Shown in the recipient's inbox.">
                     <input type="text" class="form-control @error('from_name') is-invalid @enderror" wire:model="from_name">
                 </x-field>
-                <x-field label="Reply-to" name="reply_to" optional>
-                    <input type="email" class="form-control @error('reply_to') is-invalid @enderror" wire:model="reply_to">
-                </x-field>
-                @if (! $canManageServer)
-                    <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="Your mailbox password or app password. Your email is the username for both SMTP and IMAP. Leave blank when editing to keep the saved password; re-enter it if you change the sender email.">
-                        <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
-                    </x-field>
-                @endif
-            </div>
-
-            @if (! $canManageServer)
-                <label class="form-check" style="margin-top: 12px;">
-                    <input type="checkbox" wire:model="is_active">
-                    <span class="form-check-copy"><strong>Active</strong><small>Inactive identities cannot be selected for new campaigns.</small></span>
-                </label>
-            @endif
-        </div>
-
-        @if (! $canManageServer)
-            <div class="form-section">
-                <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 0;">
-                    <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
-                    <div>
-                        @if ($mailServerReady)
-                            <strong>Your own mailbox, centrally connected.</strong>
-                            The server address comes from your administrator. Your email address is the username for both SMTP and IMAP, and your app password is the password. You do not need to enter server addresses here. Your password connects only your mailbox, so recipients see your address and replies land in your inbox.
-                            @if ($mailDefaults)
-                                <div class="account-status-line" style="margin-top: 8px; gap: 6px 16px;">
-                                    <span><strong>SMTP</strong> {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · {{ strtoupper($mailDefaults['smtp_encryption']) }}</span>
-                                    <span><strong>IMAP</strong> {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }} · {{ strtoupper($mailDefaults['imap_encryption']) }} · {{ $mailDefaults['imap_folder'] }}</span>
-                                </div>
-                            @endif
-                        @else
-                            <strong>The central server is not configured.</strong>
-                            An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this identity can be saved.
-                        @endif
-                    </div>
-                </div>
-            </div>
-        @endif
-
-        @if ($canManageServer)
-
-        <div class="form-section">
-            <h3 class="form-section-title">SMTP sending</h3>
-            <div class="form-grid">
-                <x-field label="SMTP host" name="smtp_host" required>
-                    <input type="text" class="form-control @error('smtp_host') is-invalid @enderror" wire:model="smtp_host" placeholder="mail.example.com">
-                </x-field>
-                <x-field label="Port" name="smtp_port" required>
-                    <input type="number" class="form-control @error('smtp_port') is-invalid @enderror" wire:model="smtp_port">
-                </x-field>
-                <x-field label="Encryption" name="smtp_encryption" required>
-                    <select class="form-select" wire:model="smtp_encryption">
-                        <option value="tls">STARTTLS (587)</option>
-                        <option value="ssl">SSL/TLS (465)</option>
-                        <option value="none">None (not recommended)</option>
-                    </select>
-                </x-field>
-                <x-field label="SMTP username" name="smtp_username" required hint="For a personal identity, use the colleague’s mailbox address so email is authenticated as them.">
-                    <input type="text" class="form-control @error('smtp_username') is-invalid @enderror" wire:model="smtp_username" autocomplete="off">
-                </x-field>
-                <x-field label="SMTP password" name="smtp_password" :required="! $editing" hint="{{ $editing ? 'Leave blank to keep the current password.' : 'Stored encrypted.' }}">
-                    <input type="password" class="form-control @error('smtp_password') is-invalid @enderror" wire:model="smtp_password" autocomplete="new-password">
+                <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
+                    <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
                 </x-field>
             </div>
-        </div>
 
-        <div class="form-section">
-            <h3 class="form-section-title">IMAP reply detection</h3>
-            <div class="form-grid">
-                <x-field label="IMAP host" name="imap_host" required>
-                    <input type="text" class="form-control @error('imap_host') is-invalid @enderror" wire:model="imap_host" placeholder="mail.example.com">
-                </x-field>
-                <x-field label="Port" name="imap_port" required>
-                    <input type="number" class="form-control @error('imap_port') is-invalid @enderror" wire:model="imap_port">
-                </x-field>
-                <x-field label="Encryption" name="imap_encryption" required>
-                    <select class="form-select" wire:model="imap_encryption">
-                        <option value="ssl">SSL/TLS (993)</option>
-                        <option value="tls">STARTTLS (143)</option>
-                        <option value="none">None (not recommended)</option>
-                    </select>
-                </x-field>
-                <x-field label="Folder" name="imap_folder" required>
-                    <input type="text" class="form-control @error('imap_folder') is-invalid @enderror" wire:model="imap_folder" placeholder="INBOX">
-                </x-field>
-                <x-field label="IMAP username" name="imap_username" required hint="Must be the same personal mailbox so replies to that colleague are imported.">
-                    <input type="text" class="form-control @error('imap_username') is-invalid @enderror" wire:model="imap_username" autocomplete="off">
-                </x-field>
-                <x-field label="IMAP password" name="imap_password" :required="! $editing" hint="{{ $editing ? 'Leave blank to keep the current password.' : 'Stored encrypted.' }}">
-                    <input type="password" class="form-control @error('imap_password') is-invalid @enderror" wire:model="imap_password" autocomplete="new-password">
-                </x-field>
-            </div>
-        </div>
-
-        <div class="form-section">
-            <h3 class="form-section-title">Limits and availability</h3>
-            <div class="form-grid form-grid-3">
-                <x-field label="Daily limit" name="daily_limit" required hint="Global limit also applies.">
-                    <input type="number" min="1" class="form-control" wire:model="daily_limit">
-                </x-field>
-                <x-field label="Per minute" name="per_minute_limit" required>
-                    <input type="number" min="1" class="form-control" wire:model="per_minute_limit">
-                </x-field>
-                <x-field label="Concurrency" name="max_concurrency" required>
-                    <input type="number" min="1" max="10" class="form-control" wire:model="max_concurrency">
-                </x-field>
-            </div>
             <div class="stack" style="gap: 9px; margin-top: 12px;">
                 <label class="form-check">
                     <input type="checkbox" wire:model="is_active">
-                    <span class="form-check-copy"><strong>Active</strong><small>Inactive accounts cannot launch or receive campaign sends.</small></span>
+                    <span class="form-check-copy"><strong>Active</strong><small>Inactive mailboxes cannot be selected for new campaigns.</small></span>
                 </label>
-                <label class="form-check">
-                    <input type="checkbox" wire:model="is_default">
-                    <span class="form-check-copy"><strong>Default account</strong><small>Preselected when creating a campaign.</small></span>
-                </label>
-                <label class="form-check">
-                    <input type="checkbox" wire:model="is_central">
-                    <span class="form-check-copy"><strong>Offer as the central team channel</strong><small>Every colleague can choose this mailbox when sending a campaign, but only administrators can edit or test it. Turning this off hides it from the team immediately.</small></span>
-                </label>
+                @if ($canManageServer)
+                    <label class="form-check">
+                        <input type="checkbox" wire:model.live="is_central">
+                        <span class="form-check-copy"><strong>Offer to the whole team</strong><small>Every colleague can choose this mailbox as a shared sending channel. Only administrators can edit or test it.</small></span>
+                    </label>
+                @endif
             </div>
         </div>
-        @endif
+
+        <div class="form-section">
+            <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 0;">
+                <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
+                <div>
+                    @if ($mailServerReady)
+                        <strong>{{ $canManageServer ? 'Server settings are managed centrally.' : 'Your own mailbox, centrally connected.' }}</strong>
+                        @if ($canManageServer)
+                            The SMTP and IMAP addresses come from Settings &rsaquo; Mail server. Each mailbox only needs its own email and app password.
+                        @else
+                            The server address comes from your administrator. Your email address is the username for both SMTP and IMAP, and your app password is the password. Your password connects only your mailbox, so recipients see your address and replies land in your inbox.
+                        @endif
+                        @if ($mailDefaults)
+                            <div class="account-status-line" style="margin-top: 8px; gap: 6px 16px;">
+                                <span><strong>SMTP</strong> {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · {{ strtoupper($mailDefaults['smtp_encryption']) }}</span>
+                                <span><strong>IMAP</strong> {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }} · {{ strtoupper($mailDefaults['imap_encryption']) }} · {{ $mailDefaults['imap_folder'] }}</span>
+                            </div>
+                        @endif
+                    @else
+                        <strong>The central server is not configured.</strong>
+                        An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
+                    @endif
+                </div>
+            </div>
+        </div>
         @endif
 
         <x-slot:footer>
@@ -387,8 +304,8 @@
                     I have my app password
                 </button>
             @else
-                <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" @disabled(! $canManageServer && ! $mailServerReady)>
-                    <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Create account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
+                <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" @disabled(! $mailServerReady)>
+                    <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Add account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
                     <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
                 </button>
             @endif

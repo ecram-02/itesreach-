@@ -28,47 +28,13 @@ class Index extends Component
 
     public ?int $user_id = null;
 
-    public string $name = '';
-
     public string $email = '';
 
     public string $from_name = '';
 
-    public string $reply_to = '';
-
-    public string $smtp_host = '';
-
-    public int $smtp_port = 587;
-
-    public string $smtp_encryption = 'tls';
-
-    public string $smtp_username = '';
-
-    public string $smtp_password = '';
-
-    public string $imap_host = '';
-
-    public int $imap_port = 993;
-
-    public string $imap_encryption = 'ssl';
-
-    public string $imap_username = '';
-
-    public string $imap_password = '';
-
     public string $mailbox_password = '';
 
-    public string $imap_folder = 'INBOX';
-
-    public int $daily_limit = 500;
-
-    public int $per_minute_limit = 30;
-
-    public int $max_concurrency = 1;
-
     public bool $is_active = true;
-
-    public bool $is_default = false;
 
     public bool $is_central = false;
 
@@ -98,33 +64,60 @@ class Index extends Component
         $this->authorize('create', EmailAccount::class);
         $this->resetValidation();
         $this->editing = null;
-        $this->user_id = null;
-        $this->reset('name', 'email', 'from_name', 'reply_to', 'smtp_host', 'smtp_username', 'smtp_password', 'imap_host', 'imap_username', 'imap_password', 'mailbox_password', 'imap_folder');
-        $this->smtp_port = 587;
-        $this->smtp_encryption = 'tls';
-        $this->imap_port = 993;
-        $this->imap_encryption = 'ssl';
-        $this->imap_folder = 'INBOX';
-        $this->daily_limit = 500;
-        $this->per_minute_limit = 30;
-        $this->max_concurrency = 1;
+        $this->reset('email', 'from_name', 'mailbox_password');
+
+        $this->user_id = auth()->id();
+        $this->from_name = auth()->user()->name;
         $this->is_active = true;
         $this->is_central = false;
-        $this->is_default = EmailAccount::query()->doesntExist();
         $this->showWebmailGuide = ! $this->canManageServer;
 
         if (! $this->canManageServer) {
-            $settings = app(ApplicationSettingsService::class);
-
-            $this->name = auth()->user()->name;
             $this->email = auth()->user()->email;
-            $this->from_name = auth()->user()->name;
-            $this->daily_limit = max(1, $settings->integer('sending.daily_limit', 500));
-            $this->per_minute_limit = max(1, $settings->integer('sending.per_minute_limit', 30));
-            $this->is_default = false;
         }
 
         $this->showForm = true;
+    }
+
+    public function updatedUserId(mixed $value): void
+    {
+        if (! $this->canManageServer || $this->is_central) {
+            return;
+        }
+
+        $user = User::query()->find(is_numeric($value) ? (int) $value : null);
+
+        if ($user !== null) {
+            $this->from_name = $user->name;
+
+            if (trim($this->email) === '') {
+                $this->email = $user->email;
+            }
+        }
+    }
+
+    public function updatedIsCentral(mixed $value): void
+    {
+        if (! $this->canManageServer) {
+            $this->is_central = false;
+
+            return;
+        }
+
+        if ((bool) $value) {
+            $this->user_id = null;
+
+            if (trim($this->from_name) === '') {
+                $this->from_name = 'ITES Outreach';
+            }
+
+            return;
+        }
+
+        if ($this->user_id === null) {
+            $this->user_id = auth()->id();
+            $this->from_name = auth()->user()->name;
+        }
     }
 
     public function openEdit(int $accountId): void
@@ -134,28 +127,11 @@ class Index extends Component
 
         $this->resetValidation();
         $this->editing = $account;
-        $this->user_id = $account->user_id;
-        $this->name = $account->name;
+        $this->user_id = $account->user_id ?? ($account->is_central ? null : auth()->id());
         $this->email = $account->email;
         $this->from_name = $account->from_name;
-        $this->reply_to = (string) $account->reply_to;
-        $this->smtp_host = $account->smtp_host;
-        $this->smtp_port = $account->smtp_port;
-        $this->smtp_encryption = $account->smtp_encryption;
-        $this->smtp_username = $account->smtp_username;
-        $this->smtp_password = '';
-        $this->imap_host = $account->imap_host;
-        $this->imap_port = $account->imap_port;
-        $this->imap_encryption = $account->imap_encryption;
-        $this->imap_username = $account->imap_username;
-        $this->imap_password = '';
         $this->mailbox_password = '';
-        $this->imap_folder = $account->imap_folder;
-        $this->daily_limit = $account->daily_limit;
-        $this->per_minute_limit = $account->per_minute_limit;
-        $this->max_concurrency = $account->max_concurrency;
         $this->is_active = $account->is_active;
-        $this->is_default = $account->is_default;
         $this->is_central = $account->is_central;
         $this->showWebmailGuide = false;
         $this->showForm = true;
@@ -265,154 +241,91 @@ class Index extends Component
     {
         $this->authorize($this->editing ? 'update' : 'create', $this->editing ?? EmailAccount::class);
 
-        if (! $this->canManageServer) {
-            $this->saveOwnIdentity();
-
-            return;
-        }
-
-        $this->saveManagedAccount();
-    }
-
-    private function saveManagedAccount(): void
-    {
-        $passwordRequired = $this->editing === null ? 'required' : 'nullable';
-
-        $validated = $this->validate([
-            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
-            'from_name' => ['required', 'string', 'max:120'],
-            'reply_to' => ['nullable', 'email', 'max:190'],
-            'smtp_host' => ['required', 'string', 'max:190'],
-            'smtp_port' => ['required', 'integer', 'min:1', 'max:65535'],
-            'smtp_encryption' => ['required', Rule::in(['tls', 'ssl', 'none'])],
-            'smtp_username' => ['required', 'string', 'max:190'],
-            'smtp_password' => [$passwordRequired, 'string', 'max:500'],
-            'imap_host' => ['required', 'string', 'max:190'],
-            'imap_port' => ['required', 'integer', 'min:1', 'max:65535'],
-            'imap_encryption' => ['required', Rule::in(['tls', 'ssl', 'none'])],
-            'imap_username' => ['required', 'string', 'max:190'],
-            'imap_password' => [$passwordRequired, 'string', 'max:500'],
-            'imap_folder' => ['required', 'string', 'max:120'],
-            'daily_limit' => ['required', 'integer', 'min:1', 'max:100000'],
-            'per_minute_limit' => ['required', 'integer', 'min:1', 'max:1000'],
-            'max_concurrency' => ['required', 'integer', 'min:1', 'max:10'],
-            'is_active' => ['boolean'],
-            'is_default' => ['boolean'],
-            'is_central' => ['boolean'],
-        ]);
-
-        if ($this->is_central && $this->user_id !== null) {
-            $this->addError('user_id', 'A central channel belongs to the whole team, so it cannot also be assigned to one colleague. Leave “Assigned to” blank.');
-
-            return;
-        }
-
-        if ($this->user_id !== null
-            && (strcasecmp($validated['smtp_username'], $validated['email']) !== 0
-                || strcasecmp($validated['imap_username'], $validated['email']) !== 0)) {
-            $this->addError('smtp_username', 'For a colleague’s identity, the SMTP and IMAP usernames must match their sender email. Otherwise the mailbox is not truly theirs and replies will not be tracked.');
-
-            return;
-        }
-
-        if ($this->is_default) {
-            EmailAccount::query()->whereKeyNot($this->editing?->id ?? 0)->update(['is_default' => false]);
-        }
-
-        if ($this->is_central) {
-            EmailAccount::query()
-                ->whereKeyNot($this->editing?->id ?? 0)
-                ->where('is_central', true)
-                ->update(['is_central' => false]);
-        }
-
-        if ($this->editing) {
-            $values = collect($validated)->except(['smtp_password', 'imap_password'])->all();
-
-            if ($this->smtp_password !== '') {
-                $values['smtp_password'] = $this->smtp_password;
-            }
-
-            if ($this->imap_password !== '') {
-                $values['imap_password'] = $this->imap_password;
-            }
-
-            $auditKeys = array_values(array_diff(array_keys($values), ['smtp_password', 'imap_password']));
-            $old = $this->editing->only($auditKeys);
-            $this->editing->update($values);
-            app(AuditLogger::class)->log('email_account.updated', $this->editing, $old, $this->editing->only($auditKeys));
-            $message = 'Sending account updated.';
-        } else {
-            $account = EmailAccount::query()->create([
-                ...$validated,
-                'credential_source' => 'own',
-                'smtp_status' => null,
-                'imap_status' => null,
-            ]);
-
-            app(AuditLogger::class)->log('email_account.created', $account, newValues: $account->only(['name', 'email', 'smtp_host', 'imap_host']));
-            $message = 'Sending account created. Test both connections before launching a campaign.';
-        }
-
-        $this->showForm = false;
-        $this->editing = null;
-        $this->dispatch('notify', type: 'success', message: $message);
-    }
-
-    private function saveOwnIdentity(): void
-    {
         $settings = app(ApplicationSettingsService::class);
         $defaults = $settings->centralServerDefaults();
 
         if ($defaults === null) {
-            $this->addError('email', 'Your administrator has not connected the central mail server yet. Ask them to complete Settings > Mail server before adding a sender identity.');
+            $this->addError('email', 'The central mail server is not connected yet. Ask an administrator to complete Settings > Mail server before adding a sender identity.');
 
             return;
         }
 
         $passwordRequired = $this->editing === null
             || $this->editing->credential_source === 'shared'
-            || strcasecmp($this->email, $this->editing->email) !== 0;
+            || blank($this->editing->smtp_password)
+            || blank($this->editing->imap_password)
+            || strcasecmp(trim($this->email), $this->editing->email) !== 0;
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
             'from_name' => ['required', 'string', 'max:120'],
-            'reply_to' => ['nullable', 'email', 'max:190'],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
             'is_active' => ['boolean'],
+            'is_central' => ['boolean'],
         ], [
-            'mailbox_password.required' => 'Enter the password for your mailbox. This is used to send as you and read replies from your inbox.',
+            'mailbox_password.required' => 'Enter the password for this mailbox. It is used to send email and read replies.',
         ]);
 
+        $email = trim($validated['email']);
+        $isCentral = $this->canManageServer && (bool) $validated['is_central'];
+        $userId = $this->canManageServer && ! $isCentral
+            ? (int) ($validated['user_id'] ?: auth()->id())
+            : ($isCentral ? null : auth()->id());
+
+        $assignedUser = $userId !== null ? User::query()->find($userId) : null;
+
         $values = [
-            'name' => $validated['name'],
-            'email' => trim($validated['email']),
+            'user_id' => $userId,
+            'name' => $assignedUser?->name ?? $validated['from_name'],
+            'email' => $email,
             'from_name' => $validated['from_name'],
-            'reply_to' => $validated['reply_to'] ?: null,
+            'reply_to' => $this->editing?->reply_to,
             'is_active' => (bool) $validated['is_active'],
+            'is_central' => $isCentral,
             'credential_source' => 'own',
-            'is_central' => false,
             'smtp_host' => $defaults['smtp_host'],
             'smtp_port' => $defaults['smtp_port'],
             'smtp_encryption' => $defaults['smtp_encryption'],
-            'smtp_username' => trim($validated['email']),
+            'smtp_username' => $email,
             'imap_host' => $defaults['imap_host'],
             'imap_port' => $defaults['imap_port'],
             'imap_encryption' => $defaults['imap_encryption'],
-            'imap_username' => trim($validated['email']),
+            'imap_username' => $email,
             'imap_folder' => $defaults['imap_folder'],
         ];
 
-        if ($this->mailbox_password !== '') {
-            $values['smtp_password'] = $this->mailbox_password;
-            $values['imap_password'] = $this->mailbox_password;
+        $connectionChanged = $this->editing === null
+            || strcasecmp($email, $this->editing->email) !== 0
+            || $this->editing->smtp_host !== $defaults['smtp_host']
+            || (int) $this->editing->smtp_port !== (int) $defaults['smtp_port']
+            || $this->editing->imap_host !== $defaults['imap_host']
+            || (int) $this->editing->imap_port !== (int) $defaults['imap_port'];
+
+        if ($this->editing === null) {
+            $values['daily_limit'] = max(1, $settings->integer('sending.daily_limit', 500));
+            $values['per_minute_limit'] = max(1, $settings->integer('sending.per_minute_limit', 30));
+            $values['max_concurrency'] = 1;
+            $values['is_default'] = false;
+        }
+
+        if ($connectionChanged) {
             $values['smtp_status'] = null;
             $values['imap_status'] = null;
             $values['smtp_error'] = null;
             $values['imap_error'] = null;
+        }
+
+        if ($this->mailbox_password !== '') {
+            $values['smtp_password'] = $this->mailbox_password;
+            $values['imap_password'] = $this->mailbox_password;
+        }
+
+        if ($isCentral) {
+            EmailAccount::query()
+                ->whereKeyNot($this->editing?->id ?? 0)
+                ->where('is_central', true)
+                ->update(['is_central' => false]);
         }
 
         $auditKeys = array_values(array_diff(array_keys($values), ['smtp_password', 'imap_password']));
@@ -420,44 +333,35 @@ class Index extends Component
         if ($this->editing) {
             $old = $this->editing->only($auditKeys);
             $this->editing->update($values);
-            app(AuditLogger::class)->log('email_account.identity_updated', $this->editing, $old, $this->editing->only($auditKeys));
-            $message = 'Sender identity updated. Test SMTP and IMAP again after changing your mailbox.';
+            app(AuditLogger::class)->log('email_account.updated', $this->editing, $old, $this->editing->only($auditKeys));
+            $message = 'Sending account updated.';
         } else {
-            $account = EmailAccount::query()->create([
-                'user_id' => auth()->id(),
-                'daily_limit' => max(1, $settings->integer('sending.daily_limit', 500)),
-                'per_minute_limit' => max(1, $settings->integer('sending.per_minute_limit', 30)),
-                'max_concurrency' => 1,
-                'is_default' => false,
-                'smtp_status' => null,
-                'imap_status' => null,
-                ...$values,
-            ]);
+            $account = EmailAccount::query()->create($values);
 
-            app(AuditLogger::class)->log('email_account.identity_created', $account, newValues: [
-                'email' => $account->email,
-                'user_id' => $account->user_id,
-                'credential_source' => $account->credential_source,
-            ]);
+            app(AuditLogger::class)->log('email_account.created', $account, newValues: $account->only([
+                'name',
+                'email',
+                'user_id',
+                'smtp_host',
+                'imap_host',
+            ]));
 
-            if (auth()->user()->mailbox_setup_required) {
-                auth()->user()->forceFill(['mailbox_setup_required' => false])->save();
-
-                $this->showForm = false;
-                $this->editing = null;
-                $this->mailbox_password = '';
-                $this->dispatch('notify', type: 'success', message: 'Mailbox saved. Test SMTP and IMAP below before sending your first campaign.');
-                $this->redirect(route('email-accounts.index'), navigate: true);
-
-                return;
-            }
-
-            $message = 'Sender identity created. Email will be sent from '.$account->email.'. Test SMTP and IMAP before using it in a campaign.';
+            $message = 'Sending account created. Test SMTP and IMAP before using it in a campaign.';
         }
 
         $this->showForm = false;
         $this->editing = null;
         $this->mailbox_password = '';
+
+        if (! $this->canManageServer && auth()->user()->mailbox_setup_required) {
+            auth()->user()->forceFill(['mailbox_setup_required' => false])->save();
+
+            $this->dispatch('notify', type: 'success', message: 'Mailbox saved. Test SMTP and IMAP before sending your first campaign.');
+            $this->redirect(route('email-accounts.index'), navigate: true);
+
+            return;
+        }
+
         $this->dispatch('notify', type: 'success', message: $message);
     }
 

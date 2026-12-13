@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Support\Access\RoleCatalogue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -98,15 +97,12 @@ class EmailAccount extends Model
     /**
      * Accounts that may be selected as a campaign sender.
      *
-     * Team members can send from their own mailbox or from the administrator
-     * enabled central channel. Credential management stays administrator-only.
+     * Everyone sends from their own mailbox or from the administrator-enabled
+     * central channel. Managing a colleague's account never lets another
+     * person send from that mailbox.
      */
     public function scopeAvailableTo(Builder $query, User $user): Builder
     {
-        if ($user->hasRole(RoleCatalogue::SYSTEM_ADMINISTRATOR)) {
-            return $query;
-        }
-
         return $query->where(function (Builder $builder) use ($user): void {
             $builder->where('user_id', $user->id)
                 ->orWhere(function (Builder $central): void {

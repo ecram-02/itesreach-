@@ -153,11 +153,13 @@ Invariants enforced by services and tests:
 - Visibility scopes (`Campaign::visibleTo`, `Contact::visibleTo`) restrict non-global
   users to owned/assigned records.
 - Email accounts are owned by one user, unassigned, or flagged as the shared central
-  channel. Team members list and send from their own identity. They may also select an
+  channel. Everyone lists and sends from their own identity. They may also select an
   active central channel in the campaign wizard, but cannot view, edit, test, sync or
-  delete it; those actions stay administrator-only. Administrators can pre-create an
-  identity for a colleague and assign it to them. Only one account should be central at
-  a time; clearing the flag removes it from the wizard without disabling the account.
+  delete it; those actions stay administrator-only. Administrators can see and manage
+  every identity, but sending is limited to their own mailbox or the central channel,
+  never a colleague’s mailbox. Administrators can pre-create an identity for a
+  colleague and assign it to them. Only one account should be central at a time;
+  clearing the flag removes it from the wizard without disabling the account.
 - Personal identities store their own SMTP/IMAP credentials with
   `credential_source = own`. The central SMTP/IMAP host, port and encryption settings
   are shared, but usernames and passwords are per mailbox. Legacy shared identities

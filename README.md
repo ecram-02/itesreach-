@@ -131,10 +131,13 @@ are read from the same inbox, so campaign replies are matched correctly. Passwor
 stored with Laravel's `encrypted` cast and are never echoed back to the browser.
 
 Administrators can also prepare a colleague’s identity in advance by choosing the
-colleague under **Assigned to** and entering their mailbox credentials once. A
-colleague can select their own identity in the campaign wizard. Administrators can
-offer one active, unassigned mailbox as the **central channel** using **Offer to team**;
-while it is enabled every colleague can choose it when sending a campaign, but only
+colleague under **Mailbox owner**, then entering their mailbox email, display name and
+app password once. Server addresses come from the central mail settings; the
+administrator never types SMTP or IMAP hosts for an individual mailbox. Administrators
+manage every sender account but can send campaigns only from their own mailbox or an
+enabled central channel, never from a colleague’s mailbox. Administrators can offer one
+active, unassigned mailbox as the **central channel** using **Offer to team**; while it
+is enabled every colleague can choose it when sending a campaign, but only
 administrators can view, edit, test or sync its credentials. Switching the channel off
 immediately removes it from the wizard without deleting or disabling the account.
 If no central server address is configured, Reach falls back to the server used by the

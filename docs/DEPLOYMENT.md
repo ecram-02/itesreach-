@@ -175,9 +175,10 @@ After logging in as the administrator:
    the webmail colleagues use to create app passwords. Save. This is the only server
    setup a colleague needs.
 2. Create the colleague’s login under **Users**. Then do one of the following:
-   - **Administrator prepares the identity**: open **Sending accounts > New mailbox
-     identity**, choose the colleague under **Assigned to**, enter their mailbox email,
-     their own SMTP/IMAP password and the display name, then save.
+   - **Administrator prepares the identity**: open **Sending accounts > New sending
+     account**, choose the colleague under **Mailbox owner**, enter their mailbox
+     email, display name and app password, then save. The SMTP and IMAP addresses are
+     filled in from **Settings > Mail server**.
    - **Colleague connects their own mailbox**: the colleague opens **Sending accounts >
      Add my sender identity**, follows the webmail app-password guide, enters their own
      email and mailbox/app password once, and saves. The central server address is

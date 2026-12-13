@@ -43,7 +43,6 @@ class SenderIdentityAndWizardTest extends TestCase
             ->call('openCreate')
             ->assertSet('canManageServer', false)
             ->assertSet('email', $manager->email)
-            ->set('name', 'My outreach mailbox')
             ->set('from_name', 'Outreach Manager')
             ->set('mailbox_password', 'personal-secret')
             ->call('save')
@@ -74,7 +73,6 @@ class SenderIdentityAndWizardTest extends TestCase
             ->test(EmailAccountsIndex::class)
             ->call('openCreate')
             ->assertSet('email', $manager->email)
-            ->set('name', 'My outreach mailbox')
             ->set('email', 'manager@ites.mw')
             ->set('from_name', 'Outreach Manager')
             ->set('mailbox_password', 'personal-secret')
@@ -121,7 +119,7 @@ class SenderIdentityAndWizardTest extends TestCase
         $this->assertFalse($visible->contains($shared->id));
 
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
-        $this->assertTrue(EmailAccount::query()->availableTo($admin)->pluck('id')->contains($another->id));
+        $this->assertFalse(EmailAccount::query()->availableTo($admin)->pluck('id')->contains($another->id));
     }
 
     public function test_account_management_does_not_unlock_other_peoples_mailboxes_for_sending(): void
@@ -498,6 +496,8 @@ CSV;
 
     public function test_administrator_can_prepare_a_colleagues_mailbox_identity(): void
     {
+        $this->configureMailServer();
+
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
         $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
 
@@ -506,56 +506,74 @@ CSV;
             ->call('openCreate')
             ->assertSet('canManageServer', true)
             ->set('user_id', $officer->id)
-            ->set('name', 'Officer mailbox')
             ->set('email', 'officer@ites.mw')
             ->set('from_name', 'Outreach Officer')
-            ->set('smtp_host', 'mail.ites.mw')
-            ->set('smtp_port', 587)
-            ->set('smtp_encryption', 'tls')
-            ->set('smtp_username', 'officer@ites.mw')
-            ->set('smtp_password', 'officer-secret')
-            ->set('imap_host', 'mail.ites.mw')
-            ->set('imap_port', 993)
-            ->set('imap_encryption', 'ssl')
-            ->set('imap_username', 'officer@ites.mw')
-            ->set('imap_password', 'officer-secret')
+            ->set('mailbox_password', 'officer-secret')
             ->call('save')
             ->assertHasNoErrors();
 
         $account = EmailAccount::query()->sole();
 
         $this->assertSame($officer->id, $account->user_id);
+        $this->assertSame($officer->name, $account->name);
         $this->assertSame('own', $account->credential_source);
         $this->assertSame('officer@ites.mw', $account->email);
+        $this->assertSame('officer@ites.mw', $account->smtp_username);
+        $this->assertSame('officer@ites.mw', $account->imap_username);
         $this->assertSame('officer-secret', $account->smtp_password);
+        $this->assertSame('officer-secret', $account->imap_password);
+        $this->assertSame('mail.ites.mw', $account->smtp_host);
+        $this->assertSame('mail.ites.mw', $account->imap_host);
     }
 
-    public function test_administrator_cannot_assign_another_mailboxes_credentials_to_a_colleague(): void
+    public function test_administrator_can_edit_a_colleagues_mailbox_without_retyping_the_password(): void
     {
+        $this->configureMailServer();
+
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
         $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $account = $this->sharedAccount($officer);
+        $account->update(['credential_source' => 'own']);
 
         Livewire::actingAs($admin)
             ->test(EmailAccountsIndex::class)
-            ->call('openCreate')
-            ->set('user_id', $officer->id)
-            ->set('name', 'Wrong mailbox')
-            ->set('email', 'officer@ites.mw')
-            ->set('from_name', 'Outreach Officer')
-            ->set('smtp_host', 'mail.ites.mw')
-            ->set('smtp_port', 587)
-            ->set('smtp_encryption', 'tls')
-            ->set('smtp_username', 'someone-else@ites.mw')
-            ->set('smtp_password', 'secret')
-            ->set('imap_host', 'mail.ites.mw')
-            ->set('imap_port', 993)
-            ->set('imap_encryption', 'ssl')
-            ->set('imap_username', 'someone-else@ites.mw')
-            ->set('imap_password', 'secret')
+            ->call('openEdit', $account->id)
+            ->assertSet('email', $account->email)
+            ->assertSet('mailbox_password', '')
+            ->set('from_name', 'Updated Display Name')
             ->call('save')
-            ->assertHasErrors('smtp_username');
+            ->assertHasNoErrors();
 
-        $this->assertDatabaseCount('email_accounts', 0);
+        $account->refresh();
+
+        $this->assertSame('Updated Display Name', $account->from_name);
+        $this->assertSame('secret', $account->smtp_password);
+        $this->assertSame('secret', $account->imap_password);
+        $this->assertSame($officer->id, $account->user_id);
+    }
+
+    public function test_administrator_cannot_send_from_a_colleagues_mailbox(): void
+    {
+        $this->configureMailServer();
+
+        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+        $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $colleagueAccount = $this->sharedAccount($officer);
+        $ownAccount = $this->sharedAccount($admin);
+
+        $this->assertTrue(EmailAccount::query()->availableTo($admin)->whereKey($ownAccount->id)->exists());
+        $this->assertFalse(EmailAccount::query()->availableTo($admin)->whereKey($colleagueAccount->id)->exists());
+
+        Livewire::actingAs($admin)
+            ->test(CampaignForm::class)
+            ->set('name', 'Wrong sender')
+            ->set('subject', 'Should not save')
+            ->set('body_html', '<p>Should not save.</p>')
+            ->set('email_account_id', $colleagueAccount->id)
+            ->set('follow_up_enabled', false)
+            ->call('nextStep')
+            ->assertHasErrors('email_account_id')
+            ->assertSet('step', 1);
     }
 
     public function test_campaign_records_who_created_it_and_when(): void
@@ -605,24 +623,16 @@ CSV;
     {
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
 
+        $this->configureMailServer();
+
         Livewire::actingAs($admin)
             ->test(EmailAccountsIndex::class)
             ->call('openCreate')
             ->assertSet('canManageServer', true)
-            ->set('name', 'ITES central channel')
             ->set('email', 'info@itesmw.com')
             ->set('from_name', 'ITES')
             ->set('is_central', true)
-            ->set('smtp_host', 'mail.itesmw.com')
-            ->set('smtp_port', 587)
-            ->set('smtp_encryption', 'tls')
-            ->set('smtp_username', 'info@itesmw.com')
-            ->set('smtp_password', 'central-secret')
-            ->set('imap_host', 'mail.itesmw.com')
-            ->set('imap_port', 993)
-            ->set('imap_encryption', 'ssl')
-            ->set('imap_username', 'info@itesmw.com')
-            ->set('imap_password', 'central-secret')
+            ->set('mailbox_password', 'central-secret')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -839,6 +849,23 @@ CSV;
             ->assertSee('We would like to meet next week to discuss the proposal.')
             ->assertDontSee('Original campaign text that should stay hidden.')
             ->assertSee('Response visibility campaign');
+    }
+
+    private function configureMailServer(): void
+    {
+        app(ApplicationSettingsService::class)->update([
+            'mail.smtp_host' => 'mail.ites.mw',
+            'mail.smtp_port' => 587,
+            'mail.smtp_encryption' => 'tls',
+            'mail.imap_host' => 'mail.ites.mw',
+            'mail.imap_port' => 993,
+            'mail.imap_encryption' => 'ssl',
+            'mail.imap_folder' => 'INBOX',
+            'mail.smtp_username' => 'central@ites.mw',
+            'mail.smtp_password' => 'central-smtp-secret',
+            'mail.imap_username' => 'central@ites.mw',
+            'mail.imap_password' => 'central-imap-secret',
+        ]);
     }
 
     private function userWithRole(string $role): User
