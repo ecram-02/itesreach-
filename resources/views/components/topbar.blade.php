@@ -75,7 +75,7 @@
             <button type="button" class="profile-menu" x-on:click="open = ! open" x-bind:aria-expanded="open">
                 <span class="avatar avatar-teal">{{ $user->initials() }}</span>
                 <span class="profile-copy">
-                    <strong>{{ $user->name }}</strong>
+                    <strong>{{ $user->displayName() }}</strong>
                     <small>{{ $user->roleLabel() }}</small>
                 </span>
                 <span class="profile-chevron"><x-icon name="chevron-down" :size="13" /></span>
@@ -84,7 +84,7 @@
                 <div class="profile-panel-user">
                     <span class="avatar avatar-teal avatar-large">{{ $user->initials() }}</span>
                     <span>
-                        <strong>{{ $user->name }}</strong>
+                        <strong>{{ $user->displayName() }}</strong>
                         <small>{{ $user->email }}</small>
                     </span>
                 </div>

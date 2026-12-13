@@ -47,13 +47,17 @@ class DatabaseSeeder extends Seeder
 
         if ($password === '') {
             $this->command?->warn('ITES_ADMIN_PASSWORD is not set. An administrator was not created.');
+
             return;
         }
+
+        $name = (string) env('ITES_ADMIN_NAME', 'ITES Administrator');
 
         $user = User::query()->firstOrCreate(
             ['email' => $email],
             [
-                'name' => (string) env('ITES_ADMIN_NAME', 'ITES Administrator'),
+                'name' => $name,
+                'display_name' => $name,
                 'password' => Hash::make($password),
                 'job_title' => 'System Administrator',
                 'is_active' => true,

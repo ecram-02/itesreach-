@@ -117,8 +117,9 @@ Administrators open **Users → Invite colleagues**, paste one or more email add
 choose a role and send. Each colleague receives a branded, single-use link to set their
 own password. Invitations expire after **120 minutes** by default; change the default
 under **Settings → Access** or override it for a single batch in the invite dialog.
-New accounts receive the selected role and can edit their derived display name from
-their profile after signing in; existing accounts keep their current role.
+New accounts receive the selected role and confirm their display name while setting
+their password; they can change it later from **My profile**. Existing accounts keep
+their current role.
 
 ## Sending identities
 
@@ -130,10 +131,17 @@ returns the colleague to the identity form. Email is sent from that address and 
 are read from the same inbox, so campaign replies are matched correctly. Passwords are
 stored with Laravel's `encrypted` cast and are never echoed back to the browser.
 
+The name recipients see comes from the colleague’s one **Display name** on their user
+account. Colleagues confirm it when accepting an invitation and can change it under
+**My profile**; administrators can change it under **Users**. Personal sender
+identities use it automatically, including existing identities when it changes, so the
+name never has to be retyped for each mailbox.
+
 Administrators can also prepare a colleague’s identity in advance by choosing the
-colleague under **Mailbox owner**, then entering their mailbox email, display name and
-app password once. Server addresses come from the central mail settings; the
-administrator never types SMTP or IMAP hosts for an individual mailbox. Administrators
+colleague under **Mailbox owner**, then entering their mailbox email and app password
+once. Server addresses come from the central mail settings, and the sender display name
+comes from the colleague’s profile; the administrator never types SMTP or IMAP hosts
+for an individual mailbox. Administrators
 manage every sender account but can send campaigns only from their own mailbox or an
 enabled central channel, never from a colleague’s mailbox. Administrators can offer one
 active, unassigned mailbox as the **central channel** using **Offer to team**; while it

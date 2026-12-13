@@ -520,8 +520,8 @@ class Form extends Component
             'previewBody' => EmailBody::prepare($this->body_html),
             'rules' => FollowUpRule::query()->where('is_active', true)->with('steps')->orderByDesc('is_default')->orderBy('name')->get(),
             'owners' => auth()->user()->can('campaigns.view.all')
-                ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
-                : User::query()->whereKey(auth()->id())->get(['id', 'name']),
+                ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'display_name'])
+                : User::query()->whereKey(auth()->id())->get(['id', 'name', 'display_name']),
             'globalMax' => max(0, app(ApplicationSettingsService::class)->integer('followups.global_max', 3)),
             'availableContacts' => $availableContacts,
             'reviewContacts' => $reviewContacts,

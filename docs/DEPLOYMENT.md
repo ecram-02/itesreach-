@@ -177,12 +177,13 @@ After logging in as the administrator:
 2. Create the colleague’s login under **Users**. Then do one of the following:
    - **Administrator prepares the identity**: open **Sending accounts > New sending
      account**, choose the colleague under **Mailbox owner**, enter their mailbox
-     email, display name and app password, then save. The SMTP and IMAP addresses are
-     filled in from **Settings > Mail server**.
+     email and app password, then save. The SMTP and IMAP addresses are filled in from
+     **Settings > Mail server**, and the sender name comes from the colleague’s
+     **Display name** under **Users** or **My profile**.
    - **Colleague connects their own mailbox**: the colleague opens **Sending accounts >
-     Add my sender identity**, follows the webmail app-password guide, enters their own
-     email and mailbox/app password once, and saves. The central server address is
-     applied automatically.
+     Add my sender identity**, confirms the display name shown from their profile,
+     follows the webmail app-password guide, enters their own email and mailbox/app
+     password once, and saves. The central server address is applied automatically.
 3. Optional shared channel: add `info@itesmw.com` as an unassigned sending account,
    test SMTP and IMAP, then choose **Offer to team**. Every colleague can now select
    **Central** in the campaign wizard. Only administrators can view, edit, test or sync

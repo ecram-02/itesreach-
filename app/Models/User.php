@@ -18,6 +18,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name',
+        'display_name',
         'email',
         'password',
         'job_title',
@@ -79,9 +80,28 @@ class User extends Authenticatable
         return $this->hasOne(UserInvitation::class)->latestOfMany();
     }
 
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if ($user->wasChanged(['name', 'display_name'])) {
+                $user->emailAccounts()->update(['from_name' => $user->displayName()]);
+            }
+        });
+    }
+
+    /**
+     * The name recipients and colleagues see across outreach.
+     */
+    public function displayName(): string
+    {
+        $displayName = trim((string) $this->display_name);
+
+        return $displayName !== '' ? $displayName : (string) $this->name;
+    }
+
     public function initials(): string
     {
-        return collect(preg_split('/\s+/', trim($this->name)))
+        return collect(preg_split('/\s+/', trim($this->displayName())))
             ->filter()
             ->take(2)
             ->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))

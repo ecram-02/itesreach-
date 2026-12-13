@@ -52,7 +52,7 @@
         <a href="{{ route('profile.edit') }}" class="sidebar-user">
             <span class="avatar">{{ $user->initials() }}</span>
             <span class="sidebar-user-copy">
-                <strong>{{ $user->name }}</strong>
+                <strong>{{ $user->displayName() }}</strong>
                 <small>{{ $user->roleLabel() }}</small>
             </span>
         </a>

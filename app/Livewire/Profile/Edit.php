@@ -16,6 +16,8 @@ class Edit extends Component
 {
     public string $name = '';
 
+    public string $display_name = '';
+
     public string $email = '';
 
     public string $job_title = '';
@@ -36,6 +38,7 @@ class Edit extends Component
 
         $this->fill([
             'name' => $user->name,
+            'display_name' => $user->displayName(),
             'email' => $user->email,
             'job_title' => (string) $user->job_title,
             'phone' => (string) $user->phone,
@@ -49,13 +52,14 @@ class Edit extends Component
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:120'],
+            'display_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'timezone' => ['required', 'string', Rule::in(timezone_identifiers_list())],
         ]);
 
-        $old = $user->only(['name', 'email', 'job_title', 'phone', 'timezone']);
+        $old = $user->only(['name', 'display_name', 'email', 'job_title', 'phone', 'timezone']);
         $user->update($validated);
 
         app(AuditLogger::class)->log('profile.updated', $user, $old, $user->only(array_keys($old)));

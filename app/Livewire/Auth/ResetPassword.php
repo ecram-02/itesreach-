@@ -25,6 +25,8 @@ class ResetPassword extends Component
 
     public string $email = '';
 
+    public string $display_name = '';
+
     public string $password = '';
 
     public string $password_confirmation = '';
@@ -65,6 +67,7 @@ class ResetPassword extends Component
 
             $this->invitationId = $invitation->id;
             $this->email = $invitation->user->email;
+            $this->display_name = $invitation->user->displayName();
         } elseif ($this->invited) {
             $this->invitationMissing = true;
             $this->addError('email', 'This invitation link is no longer valid. Ask an administrator to send a new one.');
@@ -73,11 +76,17 @@ class ResetPassword extends Component
 
     public function resetPassword(): void
     {
-        $this->validate([
+        $rules = [
             'token' => ['required'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'confirmed', PasswordRule::min(10)->letters()->mixedCase()->numbers()],
-        ]);
+        ];
+
+        if ($this->invitationId !== null) {
+            $rules['display_name'] = ['required', 'string', 'max:120'];
+        }
+
+        $this->validate($rules);
 
         if ($this->invitationId !== null) {
             $this->completeInvitationReset();
@@ -157,6 +166,7 @@ class ResetPassword extends Component
             }
 
             $user->forceFill([
+                'display_name' => trim($this->display_name),
                 'password' => Hash::make($this->password),
                 'remember_token' => Str::random(60),
                 'email_verified_at' => $user->email_verified_at ?? now(),

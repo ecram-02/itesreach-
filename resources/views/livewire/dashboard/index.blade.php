@@ -1,7 +1,7 @@
 @php
     $stats = $metrics['stats'];
     $analytics = $metrics['analytics'];
-    $firstName = str(auth()->user()->name)->explode(' ')->first();
+    $firstName = str(auth()->user()->displayName())->explode(' ')->first();
     $segmentsTotal = fn (array $segments): int => (int) array_sum(array_column($segments, 'value'));
     $percentage = fn (int $value, int $total): int => $total > 0 ? (int) round(($value / $total) * 100) : 0;
     $introSummary = [];

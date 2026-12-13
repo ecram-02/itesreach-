@@ -55,8 +55,11 @@ class UserInviter
 
             try {
                 if ($user === null) {
+                    $name = $this->nameFromEmail($email);
+
                     $user = User::query()->create([
-                        'name' => $this->nameFromEmail($email),
+                        'name' => $name,
+                        'display_name' => $name,
                         'email' => $email,
                         'password' => Str::password(40),
                         'is_active' => true,

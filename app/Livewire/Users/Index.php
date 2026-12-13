@@ -32,6 +32,8 @@ class Index extends Component
 
     public string $name = '';
 
+    public string $display_name = '';
+
     public string $email = '';
 
     public string $job_title = '';
@@ -71,12 +73,19 @@ class Index extends Component
         }
     }
 
+    public function updatedName(mixed $value): void
+    {
+        if (trim($this->display_name) === '') {
+            $this->display_name = (string) $value;
+        }
+    }
+
     public function openCreate(): void
     {
         $this->authorize('create', User::class);
         $this->resetValidation();
         $this->editing = null;
-        $this->reset('name', 'email', 'job_title', 'phone', 'password', 'password_confirmation');
+        $this->reset('name', 'display_name', 'email', 'job_title', 'phone', 'password', 'password_confirmation');
         $this->timezone = 'Africa/Blantyre';
         $this->is_active = true;
         $this->userRole = RoleCatalogue::OUTREACH_OFFICER;
@@ -91,6 +100,7 @@ class Index extends Component
         $this->resetValidation();
         $this->editing = $user;
         $this->name = $user->name;
+        $this->display_name = $user->displayName();
         $this->email = $user->email;
         $this->job_title = (string) $user->job_title;
         $this->phone = (string) $user->phone;
@@ -195,8 +205,13 @@ class Index extends Component
 
         $passwordRule = $this->editing ? ['nullable', 'string', 'min:12', 'confirmed'] : ['required', 'string', 'min:12', 'confirmed'];
 
+        if (trim($this->display_name) === '') {
+            $this->display_name = $this->name;
+        }
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:120'],
+            'display_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($this->editing?->id)],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -236,7 +251,7 @@ class Index extends Component
             ]);
 
             $user->assignRole($role);
-            app(AuditLogger::class)->log('user.created', $user, newValues: $user->only(['name', 'email', 'job_title', 'is_active']) + ['role' => $role->name]);
+            app(AuditLogger::class)->log('user.created', $user, newValues: $user->only(['name', 'display_name', 'email', 'job_title', 'is_active']) + ['role' => $role->name]);
             $message = 'User account created. Share the password through a secure channel.';
         }
 
@@ -280,6 +295,7 @@ class Index extends Component
                 $term = '%'.trim($this->search).'%';
                 $query->where(fn ($inner) => $inner
                     ->where('name', 'like', $term)
+                    ->orWhere('display_name', 'like', $term)
                     ->orWhere('email', 'like', $term)
                     ->orWhere('job_title', 'like', $term));
             })

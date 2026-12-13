@@ -11,10 +11,10 @@
         <p>The invitation may have expired or already been used. Ask an administrator to send a new invitation, or request a password reset below.</p>
     @else
         <p class="eyebrow" style="color:#7b8ca2;">{{ $invited ? 'Welcome to ITES Reach' : 'Account security' }}</p>
-        <h2>{{ $invited ? 'Set your password' : 'Choose a new password' }}</h2>
+        <h2>{{ $invited ? 'Set up your account' : 'Choose a new password' }}</h2>
         <p>
             @if ($invited)
-                Welcome. Choose a password for <strong>{{ $email }}</strong> to finish setting up your account.
+                Welcome. Choose a password for <strong>{{ $email }}</strong> and confirm the display name recipients will see when you send campaigns.
             @else
                 Set a strong password for <strong>{{ $email }}</strong>. You will use it to sign in from now on.
             @endif
@@ -49,6 +49,18 @@
             inputmode="email"
         >
     </x-field>
+
+    @if ($invited)
+        <x-field label="Display name" name="display_name" required hint="This is the name recipients see when you send campaigns. You can change it later from My profile.">
+            <input
+                id="display_name"
+                type="text"
+                class="form-control @error('display_name') is-invalid @enderror"
+                wire:model="display_name"
+                autocomplete="name"
+            >
+        </x-field>
+    @endif
 
     <x-field label="New password" name="password" hint="At least 10 characters with upper and lower case letters and a number.">
         <div x-data="{ visible: false }" style="position: relative;">
@@ -87,7 +99,7 @@
     <button type="submit" class="button button-primary button-full" wire:loading.attr="disabled">
         <span wire:loading.remove wire:target="resetPassword" class="inline">
             <x-icon name="lock" :size="14" />
-            Set new password
+            {{ $invited ? 'Finish setup' : 'Set new password' }}
         </span>
         <span wire:loading wire:target="resetPassword" class="inline">
             <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color: #fff;"></span>

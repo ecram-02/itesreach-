@@ -51,7 +51,9 @@ class UserInvitationTest extends TestCase
         $john = User::query()->where('email', 'john.smith@example.test')->firstOrFail();
 
         $this->assertSame('Jane Doe', $jane->name);
+        $this->assertSame('Jane Doe', $jane->display_name);
         $this->assertSame('John Smith', $john->name);
+        $this->assertSame('John Smith', $john->display_name);
         $this->assertTrue($jane->is_active);
         $this->assertTrue($jane->hasRole(RoleCatalogue::OUTREACH_OFFICER));
         $this->assertTrue($john->hasRole(RoleCatalogue::OUTREACH_OFFICER));
@@ -183,6 +185,8 @@ class UserInvitationTest extends TestCase
         Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
             ->assertSet('invited', true)
             ->assertSet('invitationMissing', false)
+            ->assertSet('display_name', 'Invited')
+            ->set('display_name', 'Invited Colleague')
             ->set('password', 'NewPassword123')
             ->set('password_confirmation', 'NewPassword123')
             ->call('resetPassword')
@@ -191,6 +195,7 @@ class UserInvitationTest extends TestCase
 
         $user = User::query()->where('email', 'invited@example.test')->firstOrFail();
 
+        $this->assertSame('Invited Colleague', $user->display_name);
         $this->assertTrue(Hash::check('NewPassword123', $user->password));
         $this->assertNotNull($user->fresh()->latestInvitation->accepted_at);
         $this->assertTrue($user->mailbox_setup_required);
@@ -204,6 +209,92 @@ class UserInvitationTest extends TestCase
 
         $this->get(route('dashboard'))
             ->assertRedirect(route('email-accounts.index', ['onboarding' => 1]));
+    }
+
+    public function test_display_name_chosen_at_invitation_updates_a_prepared_mailbox(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'prepared@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $url = null;
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use (&$url): bool {
+            $url = $mail->url;
+
+            return true;
+        });
+
+        [$token, $email] = $this->tokenFromUrl($url);
+        $user = User::query()->where('email', 'prepared@example.test')->firstOrFail();
+
+        $account = EmailAccount::query()->create([
+            'user_id' => $user->id,
+            'name' => $user->name,
+            'email' => 'prepared@example.test',
+            'from_name' => $user->displayName(),
+            'smtp_host' => 'mail.ites.mw',
+            'smtp_username' => 'prepared@example.test',
+            'smtp_password' => 'secret',
+            'imap_host' => 'mail.ites.mw',
+            'imap_username' => 'prepared@example.test',
+            'imap_password' => 'secret',
+            'is_active' => true,
+        ]);
+
+        Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
+            ->assertSet('display_name', 'Prepared')
+            ->set('display_name', 'Prepared Colleague')
+            ->set('password', 'NewPassword123')
+            ->set('password_confirmation', 'NewPassword123')
+            ->call('resetPassword')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertSame('Prepared Colleague', $user->fresh()->display_name);
+        $this->assertSame('Prepared Colleague', $account->fresh()->from_name);
+        $this->assertFalse($user->fresh()->mailbox_setup_required);
+    }
+
+    public function test_invited_colleague_must_confirm_a_display_name(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'no.display@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $url = null;
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use (&$url): bool {
+            $url = $mail->url;
+
+            return true;
+        });
+
+        [$token, $email] = $this->tokenFromUrl($url);
+
+        Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
+            ->assertSet('display_name', 'No Display')
+            ->set('display_name', '')
+            ->set('password', 'NewPassword123')
+            ->set('password_confirmation', 'NewPassword123')
+            ->call('resetPassword')
+            ->assertHasErrors('display_name');
+
+        $this->assertNull(User::query()->where('email', 'no.display@example.test')->firstOrFail()->latestInvitation->accepted_at);
     }
 
     public function test_invitation_expires_after_the_configured_minutes(): void

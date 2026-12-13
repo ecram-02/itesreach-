@@ -149,7 +149,7 @@
                                         <x-field label="Which mailbox" name="email_account_id" required hint="Replies are tracked from the mailbox you choose.">
                                             <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
                                                 @foreach ($personalAccounts as $emailAccount)
-                                                    <option value="{{ $emailAccount->id }}">{{ $emailAccount->name }} · {{ $emailAccount->email }}</option>
+                                                    <option value="{{ $emailAccount->id }}">{{ $emailAccount->from_name }} · {{ $emailAccount->email }}</option>
                                                 @endforeach
                                             </select>
                                         </x-field>
@@ -164,7 +164,7 @@
                                     <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
                                         <option value="">Choose a sender</option>
                                         @foreach ($accounts as $emailAccount)
-                                            <option value="{{ $emailAccount->id }}">{{ $emailAccount->name }} · {{ $emailAccount->email }}</option>
+                                            <option value="{{ $emailAccount->id }}">{{ $emailAccount->from_name }} · {{ $emailAccount->email }}</option>
                                         @endforeach
                                     </select>
                                 </x-field>
@@ -173,7 +173,7 @@
                             <x-field label="Campaign owner" name="owner_id" required>
                                 <select class="form-select @error('owner_id') is-invalid @enderror" wire:model="owner_id" @disabled($owners->count() === 1)>
                                     @foreach ($owners as $owner)
-                                        <option value="{{ $owner->id }}">{{ $owner->name }}</option>
+                                        <option value="{{ $owner->id }}">{{ $owner->displayName() }}</option>
                                     @endforeach
                                 </select>
                             </x-field>
@@ -366,8 +366,8 @@
                     <dl class="review-grid">
                         <div><dt>Campaign</dt><dd>{{ $name }}</dd></div>
                         <div><dt>Subject</dt><dd>{{ $subject }}</dd></div>
-                        <div><dt>Sender</dt><dd>{{ $accounts->firstWhere('id', $email_account_id)?->name ?? '—' }}<small>{{ $accounts->firstWhere('id', $email_account_id)?->email }}</small></dd></div>
-                        <div><dt>Owner</dt><dd>{{ $owners->firstWhere('id', $owner_id)?->name ?? '—' }}</dd></div>
+                        <div><dt>Sender</dt><dd>{{ $accounts->firstWhere('id', $email_account_id)?->from_name ?? '—' }}<small>{{ $accounts->firstWhere('id', $email_account_id)?->email }}</small></dd></div>
+                        <div><dt>Owner</dt><dd>{{ $owners->firstWhere('id', $owner_id)?->displayName() ?? '—' }}</dd></div>
                         <div><dt>Sending window</dt><dd>{{ $sending_window_start }}–{{ $sending_window_end }} · {{ $timezone }}</dd></div>
                         <div><dt>Repeat emails</dt><dd>{{ $follow_up_enabled ? ($rules->firstWhere('id', $follow_up_rule_id)?->name ?? 'Rule not selected') : 'Off' }}</dd></div>
                         <div><dt>Tracking</dt><dd>{{ $tracking_opens || $tracking_clicks ? collect([$tracking_opens ? 'Opens' : null, $tracking_clicks ? 'Clicks' : null])->filter()->join(' and ') : 'Off' }}</dd></div>

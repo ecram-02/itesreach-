@@ -61,7 +61,7 @@
                                     <div class="record-identity">
                                         <span class="avatar avatar-teal">{{ $user->initials() }}</span>
                                         <span class="record-identity-copy">
-                                            <span class="cell-title">{{ $user->name }} @if ($user->id === auth()->id())<span class="badge badge-blue">You</span>@endif</span>
+                                            <span class="cell-title">{{ $user->displayName() }} @if ($user->id === auth()->id())<span class="badge badge-blue">You</span>@endif</span>
                                             <small>{{ $user->email }}{{ $user->job_title ? ' · '.$user->job_title : '' }}</small>
                                         </span>
                                     </div>
@@ -112,6 +112,9 @@
             <x-field label="Full name" name="name" required>
                 <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name">
             </x-field>
+            <x-field label="Display name" name="display_name" required hint="Shown to recipients and across outreach. The colleague can change it from My profile.">
+                <input type="text" class="form-control @error('display_name') is-invalid @enderror" wire:model="display_name">
+            </x-field>
             <x-field label="Email address" name="email" required>
                 <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
             </x-field>
@@ -161,7 +164,7 @@
             <x-icon name="mail" :size="15" />
             <div>
                 <strong>Each colleague gets their own account.</strong>
-                New accounts use the role you choose. Their display name is taken from the email address and can be changed after signing in.
+                New accounts use the role you choose. Each colleague confirms their display name when they set their password.
             </div>
         </div>
 

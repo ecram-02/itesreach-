@@ -50,7 +50,7 @@ class MailboxOnboardingTest extends TestCase
             ->assertSet('showWebmailGuide', true)
             ->call('continueToIdentityForm')
             ->assertSet('showWebmailGuide', false)
-            ->set('from_name', 'Outreach Officer')
+            ->assertSet('from_name', 'Outreach Officer')
             ->set('mailbox_password', 'app-password-secret')
             ->call('save')
             ->assertHasNoErrors()
@@ -60,6 +60,7 @@ class MailboxOnboardingTest extends TestCase
         $this->assertDatabaseHas('email_accounts', [
             'user_id' => $officer->id,
             'email' => 'officer@itesmw.com',
+            'from_name' => 'Outreach Officer',
             'credential_source' => 'own',
         ]);
 
@@ -140,6 +141,7 @@ class MailboxOnboardingTest extends TestCase
     {
         $officer = User::factory()->create([
             'name' => 'Outreach Officer',
+            'display_name' => 'Outreach Officer',
             'email' => 'officer@itesmw.com',
             'is_active' => true,
             'mailbox_setup_required' => true,

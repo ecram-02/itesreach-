@@ -2,7 +2,7 @@
     <x-page-header
         eyebrow="Your account"
         title="My profile"
-        description="Manage how your name appears across outreach and update the credentials used to access ITES Reach."
+        description="Manage the name recipients see, your account details and the credentials used to access ITES Reach."
     />
 
     <div class="form-shell">
@@ -10,8 +10,12 @@
             <x-panel title="Personal details" description="These details appear on campaigns you own and in the activity timeline.">
                 <form wire:submit="updateProfile">
                     <div class="form-grid">
-                        <x-field label="Full name" name="name" required>
+                        <x-field label="Full name" name="name" required hint="Used for your account and team records.">
                             <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name" autocomplete="name">
+                        </x-field>
+
+                        <x-field label="Display name" name="display_name" required hint="Shown to recipients when you send campaigns. Your sending identity updates automatically.">
+                            <input type="text" class="form-control @error('display_name') is-invalid @enderror" wire:model="display_name" autocomplete="nickname">
                         </x-field>
 
                         <x-field label="Email address" name="email" required hint="Used to sign in and receive account notices.">
@@ -81,7 +85,7 @@
                 <div style="display:flex; align-items:center; gap:13px; margin-bottom:14px;">
                     <span class="avatar avatar-teal avatar-large" style="width:48px; height:48px; flex-basis:48px; font-size:13px;">{{ auth()->user()->initials() }}</span>
                     <div style="min-width:0;">
-                        <div class="text-strong" style="font-size:12px;">{{ auth()->user()->name }}</div>
+                        <div class="text-strong" style="font-size:12px;">{{ auth()->user()->displayName() }}</div>
                         <div class="muted-small">{{ auth()->user()->roleLabel() }}</div>
                     </div>
                 </div>

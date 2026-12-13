@@ -67,7 +67,7 @@ class Index extends Component
         $this->reset('email', 'from_name', 'mailbox_password');
 
         $this->user_id = auth()->id();
-        $this->from_name = auth()->user()->name;
+        $this->from_name = auth()->user()->displayName();
         $this->is_active = true;
         $this->is_central = false;
         $this->showWebmailGuide = ! $this->canManageServer;
@@ -88,7 +88,7 @@ class Index extends Component
         $user = User::query()->find(is_numeric($value) ? (int) $value : null);
 
         if ($user !== null) {
-            $this->from_name = $user->name;
+            $this->from_name = $user->displayName();
 
             if (trim($this->email) === '') {
                 $this->email = $user->email;
@@ -116,8 +116,9 @@ class Index extends Component
 
         if ($this->user_id === null) {
             $this->user_id = auth()->id();
-            $this->from_name = auth()->user()->name;
         }
+
+        $this->from_name = auth()->user()->displayName();
     }
 
     public function openEdit(int $accountId): void
@@ -129,7 +130,9 @@ class Index extends Component
         $this->editing = $account;
         $this->user_id = $account->user_id ?? ($account->is_central ? null : auth()->id());
         $this->email = $account->email;
-        $this->from_name = $account->from_name;
+        $this->from_name = $account->is_central
+            ? $account->from_name
+            : (User::query()->find($this->user_id)?->displayName() ?? $account->from_name);
         $this->mailbox_password = '';
         $this->is_active = $account->is_active;
         $this->is_central = $account->is_central;
@@ -250,6 +253,18 @@ class Index extends Component
             return;
         }
 
+        $isCentral = $this->canManageServer && (bool) $this->is_central;
+        $userId = $isCentral
+            ? null
+            : ($this->canManageServer ? (int) ($this->user_id ?: auth()->id()) : auth()->id());
+        $assignedUser = $userId !== null ? User::query()->find($userId) : null;
+
+        if (! $isCentral && $assignedUser === null) {
+            $this->addError('user_id', 'Choose the colleague who owns this mailbox.');
+
+            return;
+        }
+
         $passwordRequired = $this->editing === null
             || $this->editing->credential_source === 'shared'
             || blank($this->editing->smtp_password)
@@ -259,7 +274,7 @@ class Index extends Component
         $validated = $this->validate([
             'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
-            'from_name' => ['required', 'string', 'max:120'],
+            'from_name' => [$isCentral ? 'required' : 'nullable', 'string', 'max:120'],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
             'is_active' => ['boolean'],
             'is_central' => ['boolean'],
@@ -268,18 +283,21 @@ class Index extends Component
         ]);
 
         $email = trim($validated['email']);
-        $isCentral = $this->canManageServer && (bool) $validated['is_central'];
-        $userId = $this->canManageServer && ! $isCentral
-            ? (int) ($validated['user_id'] ?: auth()->id())
-            : ($isCentral ? null : auth()->id());
+        $senderName = $isCentral
+            ? trim((string) ($validated['from_name'] ?? ''))
+            : $assignedUser->displayName();
 
-        $assignedUser = $userId !== null ? User::query()->find($userId) : null;
+        if ($senderName === '') {
+            $this->addError('from_name', 'Enter the display name recipients will see.');
+
+            return;
+        }
 
         $values = [
             'user_id' => $userId,
-            'name' => $assignedUser?->name ?? $validated['from_name'],
+            'name' => $assignedUser?->name ?? $senderName,
             'email' => $email,
-            'from_name' => $validated['from_name'],
+            'from_name' => $senderName,
             'reply_to' => $this->editing?->reply_to,
             'is_active' => (bool) $validated['is_active'],
             'is_central' => $isCentral,
@@ -511,7 +529,7 @@ class Index extends Component
             'guideImages' => MailboxGuideImage::query()->get()->keyBy('slot'),
             'canManageGuides' => auth()->user()->can('email_accounts.guides'),
             'users' => $this->canManageServer
-                ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email'])
+                ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'display_name', 'email'])
                 : collect(),
         ]);
     }

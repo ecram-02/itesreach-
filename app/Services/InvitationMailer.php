@@ -26,12 +26,12 @@ class InvitationMailer
         $account = $this->systemAccount();
 
         if ($account === null) {
-            Mail::to($user->email, $user->name)->send(new ColleagueInvite(
+            Mail::to($user->email, $user->displayName())->send(new ColleagueInvite(
                 user: $user,
                 url: $url,
                 expiresInMinutes: $expiresInMinutes,
                 roleName: $roleName,
-                invitedByName: $invitedBy?->name,
+                invitedByName: $invitedBy?->displayName(),
                 expiresAtLabel: $expiresAtLabel,
                 companyName: $companyName,
             ));
@@ -44,7 +44,7 @@ class InvitationMailer
             'url' => $url,
             'expiresInMinutes' => $expiresInMinutes,
             'roleName' => $roleName,
-            'invitedByName' => $invitedBy?->name,
+            'invitedByName' => $invitedBy?->displayName(),
             'expiresAtLabel' => $expiresAtLabel,
             'companyName' => $companyName,
         ];
@@ -52,7 +52,7 @@ class InvitationMailer
         $this->smtp->deliver(
             $account,
             $user->email,
-            $user->name,
+            $user->displayName(),
             'Set your '.config('app.name').' password',
             view('emails.colleague-invite', $data)->render(),
             view('emails.colleague-invite-text', $data)->render(),

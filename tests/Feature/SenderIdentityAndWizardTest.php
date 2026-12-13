@@ -7,6 +7,7 @@ use App\Livewire\Campaigns\Form as CampaignForm;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\EmailAccounts\Index as EmailAccountsIndex;
 use App\Livewire\Reports\Index as ReportsIndex;
+use App\Livewire\Users\Index;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
@@ -54,6 +55,7 @@ class SenderIdentityAndWizardTest extends TestCase
     public function test_team_member_adds_their_own_mailbox_and_sends_with_personal_credentials(): void
     {
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+        $manager->update(['display_name' => 'Outreach Manager']);
 
         app(ApplicationSettingsService::class)->update([
             'mail.smtp_host' => 'mail.ites.mw',
@@ -73,8 +75,8 @@ class SenderIdentityAndWizardTest extends TestCase
             ->test(EmailAccountsIndex::class)
             ->call('openCreate')
             ->assertSet('email', $manager->email)
+            ->assertSet('from_name', 'Outreach Manager')
             ->set('email', 'manager@ites.mw')
-            ->set('from_name', 'Outreach Manager')
             ->set('mailbox_password', 'personal-secret')
             ->call('save')
             ->assertHasNoErrors();
@@ -83,6 +85,7 @@ class SenderIdentityAndWizardTest extends TestCase
 
         $this->assertSame($manager->id, $account->user_id);
         $this->assertSame('own', $account->credential_source);
+        $this->assertSame('Outreach Manager', $account->from_name);
         $this->assertSame('manager@ites.mw', $account->email);
         $this->assertSame('manager@ites.mw', $account->smtp_username);
         $this->assertSame('personal-secret', $account->smtp_password);
@@ -500,6 +503,7 @@ CSV;
 
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
         $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $officer->update(['display_name' => 'Officer Public Name']);
 
         Livewire::actingAs($admin)
             ->test(EmailAccountsIndex::class)
@@ -507,7 +511,7 @@ CSV;
             ->assertSet('canManageServer', true)
             ->set('user_id', $officer->id)
             ->set('email', 'officer@ites.mw')
-            ->set('from_name', 'Outreach Officer')
+            ->assertSet('from_name', 'Officer Public Name')
             ->set('mailbox_password', 'officer-secret')
             ->call('save')
             ->assertHasNoErrors();
@@ -516,6 +520,7 @@ CSV;
 
         $this->assertSame($officer->id, $account->user_id);
         $this->assertSame($officer->name, $account->name);
+        $this->assertSame('Officer Public Name', $account->from_name);
         $this->assertSame('own', $account->credential_source);
         $this->assertSame('officer@ites.mw', $account->email);
         $this->assertSame('officer@ites.mw', $account->smtp_username);
@@ -532,6 +537,7 @@ CSV;
 
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
         $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $officer->update(['display_name' => 'Officer Public Name']);
         $account = $this->sharedAccount($officer);
         $account->update(['credential_source' => 'own']);
 
@@ -539,17 +545,35 @@ CSV;
             ->test(EmailAccountsIndex::class)
             ->call('openEdit', $account->id)
             ->assertSet('email', $account->email)
+            ->assertSet('from_name', 'Officer Public Name')
             ->assertSet('mailbox_password', '')
-            ->set('from_name', 'Updated Display Name')
             ->call('save')
             ->assertHasNoErrors();
 
         $account->refresh();
 
-        $this->assertSame('Updated Display Name', $account->from_name);
+        $this->assertSame('Officer Public Name', $account->from_name);
         $this->assertSame('secret', $account->smtp_password);
         $this->assertSame('secret', $account->imap_password);
         $this->assertSame($officer->id, $account->user_id);
+    }
+
+    public function test_changing_a_users_display_name_updates_their_sending_identity(): void
+    {
+        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+        $officer = $this->userWithRole(RoleCatalogue::OUTREACH_OFFICER);
+        $account = $this->sharedAccount($officer);
+
+        Livewire::actingAs($admin)
+            ->test(Index::class)
+            ->call('openEdit', $officer->id)
+            ->assertSet('display_name', $officer->displayName())
+            ->set('display_name', 'Updated Public Name')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Updated Public Name', $officer->fresh()->display_name);
+        $this->assertSame('Updated Public Name', $account->fresh()->from_name);
     }
 
     public function test_administrator_cannot_send_from_a_colleagues_mailbox(): void

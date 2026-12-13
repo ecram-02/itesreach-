@@ -87,7 +87,7 @@
                                         @if ($account->user_id === null)
                                             <span class="badge">Shared</span>
                                         @else
-                                            <span class="badge badge-teal">{{ $account->isOwnedBy(auth()->user()) ? 'Mine' : ($account->user?->name ?? 'Team member') }}</span>
+                                            <span class="badge badge-teal">{{ $account->isOwnedBy(auth()->user()) ? 'Mine' : ($account->user?->displayName() ?? 'Team member') }}</span>
                                         @endif
                                     </strong>
                                     <small>{{ $account->email }} · {{ $account->from_name }}</small>
@@ -161,8 +161,8 @@
         :description="$showWebmailGuide && ! $editing
             ? 'Create a mailbox app password first, then come back to connect your sender identity.'
             : ($canManageServer
-                ? 'Enter the colleague’s mailbox email and app password. The server addresses come from Settings > Mail server.'
-                : 'Use your own mailbox. Email is sent from this address and replies are read from the same inbox.')"
+                ? 'Choose the mailbox owner, then enter their mailbox email and app password. Their profile display name becomes the sender name automatically.'
+                : 'Use your own mailbox. Email is sent from this address using the display name in My profile, and replies are read from the same inbox.')"
     >
         @if ($showWebmailGuide && ! $editing)
             <div class="webmail-guide">
@@ -232,7 +232,7 @@
                     <x-field label="Mailbox owner" name="user_id" required hint="The colleague who will send campaigns from this mailbox.">
                         <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id" @disabled($is_central)>
                             @foreach ($users as $user)
-                                <option value="{{ $user->id }}">{{ $user->name }} · {{ $user->email }}</option>
+                                <option value="{{ $user->id }}">{{ $user->displayName() }} · {{ $user->email }}</option>
                             @endforeach
                         </select>
                     </x-field>
@@ -240,9 +240,15 @@
                 <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The colleague’s mailbox address. It is also the SMTP and IMAP username.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
                     <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
                 </x-field>
-                <x-field label="Display name" name="from_name" required hint="Shown in the recipient's inbox.">
-                    <input type="text" class="form-control @error('from_name') is-invalid @enderror" wire:model="from_name">
-                </x-field>
+                @if ($is_central)
+                    <x-field label="Display name" name="from_name" required hint="Shown to recipients for this shared team channel.">
+                        <input id="from_name" type="text" class="form-control @error('from_name') is-invalid @enderror" wire:model="from_name">
+                    </x-field>
+                @else
+                    <x-field label="Display name" name="from_name" hint="Taken automatically from the mailbox owner’s profile. Administrators can update it under Users; colleagues can change it in My profile.">
+                        <input id="from_name" type="text" class="form-control" value="{{ $from_name }}" readonly aria-readonly="true">
+                    </x-field>
+                @endif
                 <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null || $editing->credential_source === 'shared'" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
                     <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
                 </x-field>

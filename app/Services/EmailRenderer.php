@@ -59,7 +59,7 @@ class EmailRenderer
             'position' => $this->clean((string) $contact->position),
             'category' => $this->clean((string) $contact->category),
             'country' => $this->clean((string) $contact->country),
-            'assigned_officer' => $this->clean((string) ($campaign->owner?->name ?? '')),
+            'assigned_officer' => $this->clean((string) ($campaign->owner?->displayName() ?? '')),
             'campaign_name' => $this->clean($campaign->name),
             'unsubscribe_url' => $unsubscribeUrl,
         ];

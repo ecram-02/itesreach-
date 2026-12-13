@@ -158,8 +158,11 @@ Invariants enforced by services and tests:
   delete it; those actions stay administrator-only. Administrators can see and manage
   every identity, but sending is limited to their own mailbox or the central channel,
   never a colleague’s mailbox. Administrators can pre-create an identity for a
-  colleague and assign it to them. Only one account should be central at a time;
-  clearing the flag removes it from the wizard without disabling the account.
+  colleague and assign it to them. A user’s single `display_name` is the source of
+  truth for the sender name on every personal identity: the model keeps those
+  identities’ `from_name` values in sync when it changes, while central-channel
+  identities keep their own team-facing name. Only one account should be central at a
+  time; clearing the flag removes it from the wizard without disabling the account.
 - Personal identities store their own SMTP/IMAP credentials with
   `credential_source = own`. The central SMTP/IMAP host, port and encryption settings
   are shared, but usernames and passwords are per mailbox. Legacy shared identities
