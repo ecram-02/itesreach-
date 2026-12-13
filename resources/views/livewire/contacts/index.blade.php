@@ -141,7 +141,6 @@
             </div>
 
             <div class="pagination-wrapper">
-                <span>{{ $contacts->firstItem() }}–{{ $contacts->lastItem() }} of {{ $contacts->total() }}</span>
                 {{ $contacts->links() }}
             </div>
         @endif

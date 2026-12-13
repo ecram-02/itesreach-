@@ -202,7 +202,6 @@
                     </table>
                 </div>
                 <div class="pagination-wrapper">
-                    <span>{{ $daily->firstItem() }}–{{ $daily->lastItem() }} of {{ $daily->total() }}</span>
                     {{ $daily->links() }}
                 </div>
             @endif
@@ -273,7 +272,6 @@
                     </table>
                 </div>
                 <div class="pagination-wrapper">
-                    <span>{{ $weekly->firstItem() }}–{{ $weekly->lastItem() }} of {{ $weekly->total() }}</span>
                     {{ $weekly->links() }}
                 </div>
             @endif

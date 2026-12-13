@@ -242,7 +242,6 @@
                 </div>
 
                 <div class="pagination-wrapper">
-                    <span>{{ $scheduled->firstItem() }}–{{ $scheduled->lastItem() }} of {{ $scheduled->total() }}</span>
                     {{ $scheduled->links() }}
                 </div>
             @endif

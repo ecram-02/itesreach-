@@ -1523,7 +1523,7 @@ img, svg { max-width: 100%; }
 .check-list-item .ui-icon { color: var(--green); flex: 0 0 auto; margin-top: 1px; }
 .divider { height: 1px; background: var(--line); margin: 14px 0; }
 .panel-note { padding: 11px 16px; background: #fbfcfe; border-top: 1px solid #eef2f7; color: #8391a4; font-size: 9px; line-height: 1.55; }
-.pagination-wrapper { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: #fcfdff; color: var(--muted); font-size: 9.5px; }
+.pagination-wrapper { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 11px 14px; background: #fcfdff; color: var(--muted); font-size: 9.5px; }
 .pagination-wrapper nav { display: flex; }
 .pagination-wrapper nav > div:first-child { display: none; }
 .pagination-wrapper nav > div:last-child { display: flex; }

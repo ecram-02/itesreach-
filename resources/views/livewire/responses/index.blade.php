@@ -116,7 +116,6 @@
             </div>
 
             <div class="pagination-wrapper">
-                <span>{{ $messages->firstItem() }}–{{ $messages->lastItem() }} of {{ $messages->total() }}</span>
                 {{ $messages->links() }}
             </div>
         @endif

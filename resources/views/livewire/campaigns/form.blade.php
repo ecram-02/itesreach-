@@ -282,7 +282,6 @@
                         </div>
 
                         <div class="pagination-wrapper">
-                            <span>{{ $availableContacts->firstItem() }}–{{ $availableContacts->lastItem() }} of {{ $availableContacts->total() }} eligible contacts</span>
                             {{ $availableContacts->links() }}
                         </div>
                     @endif

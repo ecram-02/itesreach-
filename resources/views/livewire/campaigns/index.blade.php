@@ -134,7 +134,6 @@
             </div>
 
             <div class="pagination-wrapper">
-                <span>{{ $campaigns->firstItem() }}–{{ $campaigns->lastItem() }} of {{ $campaigns->total() }}</span>
                 {{ $campaigns->links() }}
             </div>
         @endif

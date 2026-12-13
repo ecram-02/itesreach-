@@ -101,7 +101,6 @@
             </div>
 
             <div class="pagination-wrapper">
-                <span>{{ $users->firstItem() }}–{{ $users->lastItem() }} of {{ $users->total() }}</span>
                 {{ $users->links() }}
             </div>
         @endif

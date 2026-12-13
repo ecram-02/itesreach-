@@ -94,7 +94,6 @@
             </div>
 
             <div class="pagination-wrapper">
-                <span>{{ $logs->firstItem() }}–{{ $logs->lastItem() }} of {{ $logs->total() }}</span>
                 {{ $logs->links() }}
             </div>
         @endif

@@ -405,7 +405,6 @@
                     </div>
 
                     <div class="pagination-wrapper">
-                        <span>{{ $recipients->firstItem() }}–{{ $recipients->lastItem() }} of {{ $recipients->total() }}</span>
                         {{ $recipients->links() }}
                     </div>
                 @endif
