@@ -71,6 +71,18 @@ class Index extends Component
         $this->reset('importFile', 'importSummary', 'importCategory');
     }
 
+    public function downloadTemplate()
+    {
+        $this->authorize('import', Contact::class);
+
+        return response()->streamDownload(function (): void {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['first_name', 'last_name', 'email', 'position', 'phone', 'country', 'notes']);
+            fclose($handle);
+        }, 'ites-reach-contact-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function import(ContactImportService $importer): void
     {
         $this->authorize('import', Contact::class);

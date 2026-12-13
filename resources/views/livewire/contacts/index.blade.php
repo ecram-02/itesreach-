@@ -168,6 +168,13 @@
                     </div>
                 </div>
                 <div class="form-note">
+                    <x-icon name="download" :size="14" />
+                    <span>
+                        Start from the blank template so the column headings match.
+                        <button type="button" class="link-button" wire:click="downloadTemplate">Download CSV template</button>
+                    </span>
+                </div>
+                <div class="form-note">
                     <x-icon name="shield" :size="14" />
                     <span>Suppressed addresses are skipped. Up to 5,000 rows per file. Invalid rows are reported without stopping valid rows.</span>
                 </div>

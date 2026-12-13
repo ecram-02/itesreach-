@@ -398,6 +398,20 @@ CSV;
         ]);
     }
 
+    public function test_contact_import_template_downloads_with_the_expected_columns(): void
+    {
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        Livewire::actingAs($manager)
+            ->test(ContactsIndex::class)
+            ->call('downloadTemplate')
+            ->assertFileDownloaded(
+                'ites-reach-contact-import-template.csv',
+                "\xEF\xBB\xBFfirst_name,last_name,email,position,phone,country,notes\n",
+                'text/csv; charset=UTF-8',
+            );
+    }
+
     public function test_campaign_report_is_linked_to_live_data_and_downloads_as_pdf(): void
     {
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
