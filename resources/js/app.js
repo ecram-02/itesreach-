@@ -598,12 +598,12 @@ document.addEventListener('submit', (event) => {
     }
 }, true);
 
-const setTriggerLoading = (element, loading) => {
+const setTriggerLoading = (element, loading, hideContent = true) => {
     if (! element) return;
 
     if (loading) {
         element.dataset.loadingWasDisabled = element.disabled ? '1' : '';
-        element.classList.add('is-loading');
+        element.classList.add(hideContent ? 'is-loading' : 'is-busy');
         element.setAttribute('aria-busy', 'true');
 
         if ('disabled' in element) {
@@ -615,7 +615,7 @@ const setTriggerLoading = (element, loading) => {
         return;
     }
 
-    element.classList.remove('is-loading');
+    element.classList.remove('is-loading', 'is-busy');
     element.removeAttribute('aria-busy');
 
     if ('disabled' in element) {
@@ -636,6 +636,12 @@ const takePendingTrigger = () => {
     return isFresh ? trigger : null;
 };
 
+const hasCustomLoadingFeedback = (element) => [...element.querySelectorAll('*')].some((child) =>
+    [...child.attributes].some((attribute) =>
+        attribute.name === 'wire:loading' || attribute.name === 'wire:loading.remove'
+    )
+);
+
 let livewireHookRegistered = false;
 
 const registerLivewireHook = () => {
@@ -648,7 +654,7 @@ const registerLivewireHook = () => {
 
         if (! trigger || ! trigger.isConnected) return;
 
-        setTriggerLoading(trigger, true);
+        setTriggerLoading(trigger, true, ! hasCustomLoadingFeedback(trigger));
         succeed(() => setTriggerLoading(trigger, false));
         fail(() => setTriggerLoading(trigger, false));
     });
