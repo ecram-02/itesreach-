@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Campaigns\Show;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
@@ -86,8 +87,7 @@ class PageSmokeTest extends TestCase
         ]);
 
         $contact = Contact::query()->create([
-            'first_name' => 'Breadcrumb',
-            'last_name' => 'Contact',
+            'company' => 'Breadcrumb Contact',
             'email' => 'breadcrumb.contact@example.test',
             'assigned_officer_id' => $admin->id,
         ]);
@@ -198,8 +198,7 @@ class PageSmokeTest extends TestCase
 
         foreach (range(1, 7) as $index) {
             $contact = Contact::query()->create([
-                'first_name' => 'Recipient',
-                'last_name' => (string) $index,
+                'company' => 'Recipient '.$index,
                 'email' => 'recipient'.$index.'@example.test',
                 'assigned_officer_id' => $admin->id,
             ]);
@@ -214,7 +213,7 @@ class PageSmokeTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(\App\Livewire\Campaigns\Show::class, ['campaign' => $campaign])
+        Livewire::test(Show::class, ['campaign' => $campaign])
             ->assertViewHas('recipients', fn ($recipients) => $recipients->perPage() === 4
                 && $recipients->count() === 4
                 && $recipients->total() === 7);

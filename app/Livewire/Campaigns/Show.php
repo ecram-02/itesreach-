@@ -237,8 +237,7 @@ class Show extends Component
             ->when($this->recipientSearch !== '', function ($query) {
                 $term = '%'.trim($this->recipientSearch).'%';
                 $query->whereHas('contact', fn ($inner) => $inner
-                    ->where('first_name', 'like', $term)
-                    ->orWhere('last_name', 'like', $term)
+                    ->where('company', 'like', $term)
                     ->orWhere('email', 'like', $term));
             })
             ->orderBy('id')
@@ -253,11 +252,10 @@ class Show extends Component
             ->when($this->contactSearch !== '', function ($query) {
                 $term = '%'.trim($this->contactSearch).'%';
                 $query->where(fn ($inner) => $inner
-                    ->where('first_name', 'like', $term)
-                    ->orWhere('last_name', 'like', $term)
+                    ->where('company', 'like', $term)
                     ->orWhere('email', 'like', $term));
             })
-            ->orderBy('first_name')
+            ->orderBy('company')
             ->limit(8)
             ->get();
 

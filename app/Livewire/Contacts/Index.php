@@ -78,7 +78,7 @@ class Index extends Component
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['first_name', 'last_name', 'email', 'position', 'phone', 'country', 'notes']);
+            fputcsv($handle, ['Company name', 'Email']);
             fclose($handle);
         }, 'ites-reach-contact-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -109,29 +109,28 @@ class Index extends Component
         $contact = Contact::query()->visibleTo(auth()->user())->findOrFail($contactId);
         $this->authorize('delete', $contact);
 
-        app(AuditLogger::class)->log('contact.deleted', $contact, $contact->only(['first_name', 'last_name', 'email']));
+        app(AuditLogger::class)->log('contact.deleted', $contact, $contact->only(['company', 'email']));
         $contact->delete();
 
-        $this->dispatch('notify', type: 'success', message: 'Contact deleted. Sent messages and campaign history are retained.');
+        $this->dispatch('notify', type: 'success', message: 'Company deleted. Sent messages and campaign history are retained.');
     }
 
     public function export()
     {
         $this->authorize('export', Contact::class);
 
-        $query = $this->filteredQuery()->with('assignedOfficer')->orderBy('first_name');
+        $query = $this->filteredQuery()->with('assignedOfficer')->orderBy('company')->orderBy('email');
 
         app(AuditLogger::class)->log('contacts.exported', Contact::class, newValues: ['filters' => request()->query()]);
 
         return response()->streamDownload(function () use ($query) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['first_name', 'last_name', 'email', 'position', 'phone', 'country', 'category', 'status', 'assigned_officer', 'last_contacted_at', 'created_at']);
+            fputcsv($handle, ['company', 'email', 'position', 'phone', 'country', 'category', 'status', 'assigned_officer', 'last_contacted_at', 'created_at']);
 
             $query->chunk(500, function ($contacts) use ($handle) {
                 foreach ($contacts as $contact) {
                     fputcsv($handle, [
-                        $contact->first_name,
-                        $contact->last_name,
+                        $contact->company ?: $contact->full_name,
                         $contact->email,
                         $contact->position,
                         $contact->phone,
@@ -156,8 +155,7 @@ class Index extends Component
             ->when($this->search !== '', function ($query) {
                 $term = '%'.trim($this->search).'%';
                 $query->where(fn ($inner) => $inner
-                    ->where('first_name', 'like', $term)
-                    ->orWhere('last_name', 'like', $term)
+                    ->where('company', 'like', $term)
                     ->orWhere('email', 'like', $term)
                     ->orWhere('position', 'like', $term));
             })
@@ -169,8 +167,7 @@ class Index extends Component
     public function render()
     {
         $contacts = $this->filteredQuery()
-            ->with('assignedOfficer')
-            ->withCount('campaignContacts')
+            ->with(['assignedOfficer', 'campaigns' => fn ($query) => $query->orderBy('name')->select('campaigns.id', 'campaigns.name', 'campaigns.slug')])
             ->latest('updated_at')
             ->paginate(15);
 

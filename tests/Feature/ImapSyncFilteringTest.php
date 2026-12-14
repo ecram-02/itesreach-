@@ -136,8 +136,7 @@ class ImapSyncFilteringTest extends TestCase
     private function contact(string $email): Contact
     {
         return Contact::query()->create([
-            'first_name' => 'Test',
-            'last_name' => 'Recipient',
+            'company' => 'Test Recipient',
             'email' => $email,
             'status' => Contact::STATUS_CONTACTED,
         ]);

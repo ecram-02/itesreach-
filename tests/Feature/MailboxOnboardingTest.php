@@ -144,6 +144,98 @@ class MailboxOnboardingTest extends TestCase
             ->assertSet('setupStep', 1);
     }
 
+    public function test_the_setup_wizard_loads_an_html_signature_file_and_previews_it(): void
+    {
+        $this->configureMailServer();
+
+        $officer = $this->officer();
+        $html = '<p style="color: #123456; font-weight: 700">Ecram <strong>Mnthali</strong></p>'
+            .'<p>ITES Outreach</p>';
+
+        Livewire::actingAs($officer)
+            ->test(EmailAccountsIndex::class)
+            ->call('nextSetupStep')
+            ->set('mailbox_password', 'app-password-secret')
+            ->call('nextSetupStep')
+            ->assertSet('setupStep', 3)
+            ->set('signatureFile', UploadedFile::fake()->createWithContent('signature.html', $html))
+            ->call('loadSignatureFile')
+            ->assertHasNoErrors()
+            ->assertSet('signature', $html)
+            ->assertSee('Signature preview')
+            ->assertSeeHtml('Ecram <strong>Mnthali</strong>')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('email_accounts', [
+            'user_id' => $officer->id,
+            'signature' => $html,
+        ]);
+    }
+
+    public function test_the_setup_wizard_rejects_signature_files_that_are_not_html_or_text(): void
+    {
+        $this->configureMailServer();
+
+        $officer = $this->officer();
+
+        Livewire::actingAs($officer)
+            ->test(EmailAccountsIndex::class)
+            ->call('nextSetupStep')
+            ->set('mailbox_password', 'app-password-secret')
+            ->call('nextSetupStep')
+            ->set('signatureFile', UploadedFile::fake()->createWithContent('signature.pdf', '%PDF-1.4'))
+            ->call('loadSignatureFile')
+            ->assertHasErrors('signatureFile');
+    }
+
+    public function test_adding_a_sending_account_uses_a_three_step_wizard(): void
+    {
+        $this->configureMailServer();
+
+        $admin = $this->admin();
+        $officer = User::factory()->create([
+            'name' => 'Wizard Officer',
+            'display_name' => 'Wizard Officer',
+            'email' => 'wizard.officer@itesmw.com',
+            'is_active' => true,
+        ]);
+        $officer->assignRole(RoleCatalogue::OUTREACH_OFFICER);
+
+        Livewire::actingAs($admin)
+            ->test(EmailAccountsIndex::class)
+            ->call('openCreate')
+            ->assertSet('formStep', 1)
+            ->assertSee('Step 1 of 3.')
+            ->assertSee('Mailbox password')
+            ->assertDontSee('Signature preview')
+            ->set('email', '')
+            ->call('nextFormStep')
+            ->assertHasErrors('email')
+            ->assertSet('formStep', 1)
+            ->set('user_id', $officer->id)
+            ->set('email', 'wizard.officer@itesmw.com')
+            ->set('mailbox_password', 'wizard-secret')
+            ->call('nextFormStep')
+            ->assertHasNoErrors()
+            ->assertSet('formStep', 2)
+            ->assertSee('Email signature')
+            ->set('signature', '<p style="font-weight: 700">Wizard Officer</p><p>ITES Outreach</p>')
+            ->call('nextFormStep')
+            ->assertHasNoErrors()
+            ->assertSet('formStep', 3)
+            ->assertSee('Review')
+            ->assertSee('Signature preview')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('email_accounts', [
+            'user_id' => $officer->id,
+            'email' => 'wizard.officer@itesmw.com',
+            'signature' => '<p style="font-weight: 700">Wizard Officer</p><p>ITES Outreach</p>',
+        ]);
+    }
+
     public function test_administrators_can_upload_and_remove_guide_images(): void
     {
         Storage::fake('public');

@@ -3,11 +3,12 @@
 namespace App\Livewire\FollowUps;
 
 use App\Jobs\DispatchDueFollowUps;
-use App\Models\Campaign;
 use App\Models\FollowUpRule;
 use App\Models\ScheduledFollowUp;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -149,7 +150,7 @@ class Index extends Component
         $globalMax = max(1, app(ApplicationSettingsService::class)->integer('followups.global_max', 3));
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:150', \Illuminate\Validation\Rule::unique('follow_up_rules', 'name')->ignore($this->editing?->id)],
+            'name' => ['required', 'string', 'max:150', Rule::unique('follow_up_rules', 'name')->ignore($this->editing?->id)],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['boolean'],
             'is_default' => ['boolean'],
@@ -157,15 +158,15 @@ class Index extends Component
             'max_follow_ups' => ['required', 'integer', 'min:1', 'max:'.$globalMax],
             'sending_window_start' => ['required', 'date_format:H:i'],
             'sending_window_end' => ['required', 'date_format:H:i', 'after:sending_window_start'],
-            'timezone' => ['required', 'string', \Illuminate\Validation\Rule::in(timezone_identifiers_list())],
+            'timezone' => ['required', 'string', Rule::in(timezone_identifiers_list())],
             'steps' => ['required', 'array', 'min:1', 'max:10'],
             'steps.*.delay_days' => ['required', 'integer', 'min:1', 'max:60'],
         ]);
 
         $validated['max_follow_ups'] = min($validated['max_follow_ups'], count($validated['steps']));
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
-            $rule = $this->editing ?? new FollowUpRule();
+        DB::transaction(function () use ($validated) {
+            $rule = $this->editing ?? new FollowUpRule;
             $values = collect($validated)->except('steps')->all();
 
             if ($this->is_default) {
@@ -201,7 +202,7 @@ class Index extends Component
         $rule = FollowUpRule::query()->findOrFail($ruleId);
         $this->authorize('update', $rule);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($rule) {
+        DB::transaction(function () use ($rule) {
             FollowUpRule::query()->whereKeyNot($rule->id)->update(['is_default' => false]);
             $rule->update(['is_default' => true, 'is_active' => true]);
             app(AuditLogger::class)->log('follow_up_rule.default', $rule);
@@ -281,7 +282,7 @@ class Index extends Component
             ->when($this->search !== '' && $this->tab === 'scheduled', function ($query) {
                 $term = '%'.trim($this->search).'%';
                 $query->where(fn ($inner) => $inner
-                    ->whereHas('contact', fn ($contact) => $contact->where('first_name', 'like', $term)->orWhere('last_name', 'like', $term)->orWhere('email', 'like', $term))
+                    ->whereHas('contact', fn ($contact) => $contact->where('company', 'like', $term)->orWhere('email', 'like', $term))
                     ->orWhereHas('campaign', fn ($campaign) => $campaign->where('name', 'like', $term)));
             })
             ->orderBy('scheduled_for')

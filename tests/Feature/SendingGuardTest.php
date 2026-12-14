@@ -132,8 +132,7 @@ class SendingGuardTest extends TestCase
         ]);
 
         $contact = Contact::query()->create([
-            'first_name' => 'Guard',
-            'last_name' => 'Contact',
+            'company' => 'Guard Contact',
             'email' => 'guard.contact.'.uniqid().'@example.test',
         ]);
 

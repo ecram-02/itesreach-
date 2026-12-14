@@ -112,6 +112,19 @@
                                     <button type="button" class="button button-ghost button-small button-icon" wire:click="openEdit({{ $account->id }})" aria-label="Edit {{ $account->name }}"><x-icon name="edit" :size="14" /></button>
                                     @can('delete', $account)
                                         <x-confirm-button action="delete" :params="$account->id" title="Delete this sending account?" message="Accounts with campaigns or messages cannot be deleted. Disable them instead to preserve history." confirm-label="Delete account" icon="trash" class="button button-ghost button-small button-icon"><span class="sr-only">Delete</span></x-confirm-button>
+                                    @else
+                                        @php
+                                            $deleteBlockedReason = $account->campaigns_count > 0
+                                                ? 'This account is used by '.$account->campaigns_count.' campaign'.($account->campaigns_count === 1 ? '' : 's').'. Disable it instead to preserve campaign history.'
+                                                : ($account->messages_count > 0
+                                                    ? 'This account has synced messages. Disable it instead to preserve conversation history.'
+                                                    : 'You do not have permission to delete this account.');
+                                        @endphp
+                                        <span title="{{ $deleteBlockedReason }}" style="display: inline-flex;">
+                                            <button type="button" class="button button-ghost button-small button-icon" disabled aria-label="{{ $deleteBlockedReason }}">
+                                                <x-icon name="trash" :size="14" />
+                                            </button>
+                                        </span>
                                     @endcan
                                 @endcan
                             </div>
@@ -154,12 +167,26 @@
             2 => 'Step 2 of 3. Connect your own mailbox with its app password.',
             3 => 'Step 3 of 3. Add a signature that is included automatically in every email you send.',
         ];
+        $formTitles = [
+            1 => 'Mailbox',
+            2 => 'Email signature',
+            3 => 'Review',
+        ];
+        $formDescriptions = [
+            1 => 'Step 1 of 3. Choose the mailbox owner and enter the mailbox address and app password.',
+            2 => 'Step 2 of 3. Add a signature that is included automatically in every email you send.',
+            3 => 'Step 3 of 3. Review this sender identity before saving.',
+        ];
+        $wizardStepLabels = $onboardingWizard
+            ? [1 => 'Your name', 2 => 'Mailbox', 3 => 'Signature']
+            : $formTitles;
+        $activeStep = $onboardingWizard ? $setupStep : $formStep;
     @endphp
 
     <x-modal
         :show="$showForm"
         :close="$onboardingWizard ? null : 'closeForm'"
-        :size="$onboardingWizard ? 'wide' : null"
+        :size="$onboardingWizard || ! $showWebmailGuide ? 'wide' : null"
         :title="$onboardingWizard
             ? ($setupTitles[$setupStep] ?? 'Set up your mailbox')
             : ($showWebmailGuide && ! $editing
@@ -171,16 +198,14 @@
             ? ($setupDescriptions[$setupStep] ?? 'Connect your own mailbox so campaigns send from you.')
             : ($showWebmailGuide && ! $editing
                 ? 'Create a mailbox app password first, then come back to connect your sender identity.'
-                : ($canManageServer
-                    ? 'Choose the mailbox owner, then enter their mailbox email and app password. Their profile display name becomes the sender name automatically.'
-                    : 'Use your own mailbox. Email is sent from this address using the display name in My profile, and replies are read from the same inbox.'))"
+                : ($formDescriptions[$formStep] ?? ''))"
     >
-        @if ($onboardingWizard)
-            <ol class="wizard-steps" aria-label="Mailbox setup steps">
-                @foreach ([1 => 'Your name', 2 => 'Mailbox', 3 => 'Signature'] as $number => $label)
-                    <li class="wizard-step {{ $setupStep === $number ? 'is-active' : '' }} {{ $setupStep > $number ? 'is-complete' : '' }}" @if ($setupStep === $number) aria-current="step" @endif>
+        @if ($onboardingWizard || ! $showWebmailGuide || $editing)
+            <ol class="wizard-steps" aria-label="{{ $onboardingWizard ? 'Mailbox setup steps' : 'Sending account steps' }}">
+                @foreach ($wizardStepLabels as $number => $label)
+                    <li class="wizard-step {{ $activeStep === $number ? 'is-active' : '' }} {{ $activeStep > $number ? 'is-complete' : '' }}" @if ($activeStep === $number) aria-current="step" @endif>
                         <span class="wizard-step-index">
-                            @if ($setupStep > $number)
+                            @if ($activeStep > $number)
                                 <x-icon name="check" :size="12" />
                             @else
                                 {{ $number }}
@@ -190,7 +215,9 @@
                     </li>
                 @endforeach
             </ol>
+        @endif
 
+        @if ($onboardingWizard)
             @if ($setupStep === 1)
                 <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <h3 class="form-section-title">Your sender name</h3>
@@ -276,11 +303,9 @@
             @else
                 <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <h3 class="form-section-title">Email signature</h3>
-                    <p class="form-section-description">This is added automatically to the bottom of every campaign and repeat email you send, before the unsubscribe footer.</p>
+                    <p class="form-section-description">This is added automatically to the bottom of every campaign and repeat email you send, before the unsubscribe footer. Paste HTML or plain text, or load an HTML file.</p>
 
-                    <x-field label="Signature" name="signature" optional hint="Plain text, up to 4,000 characters. Line breaks are preserved.">
-                        <textarea class="form-textarea @error('signature') is-invalid @enderror" rows="6" wire:model="signature" placeholder="Your name&#10;Your role, ITES&#10;Phone · itesmw.com"></textarea>
-                    </x-field>
+                    @include('livewire.email-accounts.partials.signature-field')
                 </div>
 
                 <div class="form-section">
@@ -369,74 +394,119 @@
                     <div>If your mail provider does not offer app passwords, use your normal mailbox password. It is encrypted and never shown again.</div>
                 </div>
             </div>
-        @endif
+            @elseif ($formStep === 1)
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Mailbox</h3>
+                    <p class="form-section-description">Enter the mailbox that will send campaigns and read replies.</p>
 
-        @if (! $showWebmailGuide || $editing)
-        <div class="form-section">
-            <h3 class="form-section-title">Mailbox</h3>
-            <div class="form-grid">
-                @if ($canManageServer)
-                    <x-field label="Mailbox owner" name="user_id" required hint="The colleague who will send campaigns from this mailbox.">
-                        <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id">
-                            @foreach ($users as $user)
-                                <option value="{{ $user->id }}">{{ $user->displayName() }} · {{ $user->email }}</option>
-                            @endforeach
-                        </select>
-                    </x-field>
-                @endif
-                <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The colleague’s mailbox address. It is also the SMTP and IMAP username.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
-                    <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
-                </x-field>
-                <x-field label="Display name" name="from_name" hint="Taken automatically from the mailbox owner’s profile. Administrators can update it under Users; colleagues can change it in My profile.">
-                    <input id="from_name" type="text" class="form-control" value="{{ $from_name }}" readonly aria-readonly="true">
-                </x-field>
-                <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
-                    <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
-                </x-field>
-            </div>
-
-            <div class="stack" style="gap: 9px; margin-top: 12px;">
-                <label class="form-check">
-                    <input type="checkbox" wire:model="is_active">
-                    <span class="form-check-copy"><strong>Active</strong><small>Inactive mailboxes cannot be selected for new campaigns.</small></span>
-                </label>
-            </div>
-        </div>
-
-        <div class="form-section">
-            <h3 class="form-section-title">Email signature</h3>
-            <p class="form-section-description">Added automatically to every campaign and repeat email sent from this mailbox, before the unsubscribe footer.</p>
-
-            <x-field label="Signature" name="signature" optional hint="Plain text, up to 4,000 characters. Line breaks are preserved.">
-                <textarea class="form-textarea @error('signature') is-invalid @enderror" rows="5" wire:model="signature" placeholder="Your name&#10;Your role, ITES&#10;Phone · itesmw.com"></textarea>
-            </x-field>
-        </div>
-
-        <div class="form-section">
-            <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 0;">
-                <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
-                <div>
-                    @if ($mailServerReady)
-                        <strong>{{ $canManageServer ? 'Server settings are managed once by an administrator.' : 'Your own mailbox on the configured server.' }}</strong>
+                    <div class="form-grid">
                         @if ($canManageServer)
-                            The SMTP and IMAP addresses come from Settings &rsaquo; Mail server. Each mailbox only needs its own email and app password.
-                        @else
-                            The server address comes from your administrator. Your email address is the username for both SMTP and IMAP, and your app password is the password. Your password connects only your mailbox, so recipients see your address and replies land in your inbox.
+                            <x-field label="Mailbox owner" name="user_id" required hint="The colleague who will send campaigns from this mailbox.">
+                                <select class="form-select @error('user_id') is-invalid @enderror" wire:model.live="user_id">
+                                    @foreach ($users as $user)
+                                        <option value="{{ $user->id }}">{{ $user->displayName() }} · {{ $user->email }}</option>
+                                    @endforeach
+                                </select>
+                            </x-field>
                         @endif
-                        @if ($mailDefaults)
-                            <div class="account-status-line" style="margin-top: 8px; gap: 6px 16px;">
-                                <span><strong>SMTP</strong> {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · {{ strtoupper($mailDefaults['smtp_encryption']) }}</span>
-                                <span><strong>IMAP</strong> {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }} · {{ strtoupper($mailDefaults['imap_encryption']) }} · {{ $mailDefaults['imap_folder'] }}</span>
+                        <x-field label="Sender email" name="email" required hint="{{ $canManageServer ? 'The colleague’s mailbox address. It is also the SMTP and IMAP username.' : 'Your own mailbox address. This is the address recipients will reply to.' }}">
+                            <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email">
+                        </x-field>
+                        <x-field label="Display name" name="from_name" hint="Taken automatically from the mailbox owner’s profile. Administrators can update it under Users; colleagues can change it in My profile.">
+                            <input id="from_name" type="text" class="form-control" value="{{ $from_name }}" readonly aria-readonly="true">
+                        </x-field>
+                        <x-field label="Mailbox password" name="mailbox_password" :required="$editing === null" hint="{{ $editing ? 'Leave blank to keep the saved password. Re-enter it if you change the sender email.' : 'The mailbox password or app password. It is encrypted and never shown again.' }}">
+                            <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
+                        </x-field>
+                    </div>
+
+                    <div class="stack" style="gap: 9px; margin-top: 12px;">
+                        <label class="form-check">
+                            <input type="checkbox" wire:model="is_active">
+                            <span class="form-check-copy"><strong>Active</strong><small>Inactive mailboxes cannot be selected for new campaigns.</small></span>
+                        </label>
+                    </div>
+                </div>
+
+                @if (! $mailServerReady)
+                    <div class="form-section">
+                        <div class="alert alert-warning" style="margin: 0;">
+                            <x-icon name="alert-triangle" :size="14" />
+                            <div>
+                                <strong>The mail server is not configured.</strong>
+                                An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @elseif ($formStep === 2)
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Email signature</h3>
+                    <p class="form-section-description">Added automatically to every campaign and repeat email sent from this mailbox, before the unsubscribe footer. Paste HTML or plain text, or load an HTML file.</p>
+
+                    @include('livewire.email-accounts.partials.signature-field')
+                </div>
+            @else
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Review</h3>
+                    <p class="form-section-description">Check the details below, then save. You can test SMTP and IMAP from the sender card afterwards.</p>
+
+                    <dl class="review-grid" style="margin-top: 10px;">
+                        @if ($canManageServer)
+                            <div>
+                                <dt>Mailbox owner</dt>
+                                <dd>{{ $from_name }}</dd>
                             </div>
                         @endif
-                    @else
-                        <strong>The mail server is not configured.</strong>
-                        An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
-                    @endif
+                        <div>
+                            <dt>Sender email</dt>
+                            <dd>{{ $email }}</dd>
+                        </div>
+                        <div>
+                            <dt>Sender name</dt>
+                            <dd>{{ $from_name }}</dd>
+                        </div>
+                        <div>
+                            <dt>Password</dt>
+                            <dd>{{ $mailbox_password !== '' ? 'New password will be saved' : ($editing ? 'Saved password kept' : 'Not entered') }}</dd>
+                        </div>
+                        <div>
+                            <dt>Status</dt>
+                            <dd>{{ $is_active ? 'Active' : 'Inactive' }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="signature-preview">
+                        <div class="signature-preview-head">
+                            <span class="signature-preview-label">Signature preview</span>
+                            @if (trim($signature) !== '')
+                                <span class="badge">{{ \App\Support\EmailBody::looksLikeHtml($signature) ? 'HTML' : 'Plain text' }}</span>
+                            @endif
+                        </div>
+
+                        @if (trim($signature) !== '')
+                            <div class="signature-preview-body">{!! $signaturePreview !!}</div>
+                        @else
+                            <p class="muted-small" style="margin: 0;">No signature yet. You can add one now by going back, or later by editing this account.</p>
+                        @endif
+                    </div>
+
+                    <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 14px 0 0;">
+                        <x-icon :name="$mailServerReady ? 'check' : 'alert-triangle'" :size="14" />
+                        <div>
+                            @if ($mailServerReady)
+                                <strong>Server settings are ready.</strong>
+                                @if ($mailDefaults)
+                                    SMTP {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · IMAP {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }}
+                                @endif
+                            @else
+                                <strong>The mail server is not configured yet.</strong>
+                                An administrator must complete Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
+                            @endif
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </div>
-        @endif
+            @endif
         @endif
 
         <x-slot:footer>
@@ -487,10 +557,30 @@
                         I have my app password
                     </button>
                 @else
-                    <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" @disabled(! $mailServerReady)>
-                        <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Add account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
-                        <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
-                    </button>
+                    @if ($formStep > 1)
+                        <button type="button" class="button button-secondary" wire:click="previousFormStep">
+                            <x-icon name="chevron-left" :size="14" />
+                            Back
+                        </button>
+                    @endif
+
+                    @if ($formStep < 3)
+                        <button type="button" class="button button-primary" wire:click="nextFormStep" wire:loading.attr="disabled" wire:target="nextFormStep">
+                            <span wire:loading.remove wire:target="nextFormStep" class="inline">
+                                Continue
+                                <x-icon name="chevron-right" :size="14" />
+                            </span>
+                            <span wire:loading wire:target="nextFormStep" class="inline">
+                                <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
+                                Checking…
+                            </span>
+                        </button>
+                    @else
+                        <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" wire:target="save" @disabled(! $mailServerReady)>
+                            <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $editing ? 'Save changes' : ($canManageServer ? 'Add account' : 'Create identity') }}</span>
+                            <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
+                        </button>
+                    @endif
                 @endif
             @endif
         </x-slot:footer>

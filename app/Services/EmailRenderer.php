@@ -7,6 +7,7 @@ use App\Models\CampaignContact;
 use App\Models\Contact;
 use App\Models\EmailAccount;
 use App\Support\EmailBody;
+use App\Support\EmailSignature;
 
 class EmailRenderer
 {
@@ -31,9 +32,13 @@ class EmailRenderer
 
     public function variables(Contact $contact, Campaign $campaign, string $unsubscribeUrl): array
     {
+        $company = $this->clean((string) $contact->company);
+
         return [
-            'first_name' => $this->clean($contact->first_name) ?: 'there',
-            'last_name' => $this->clean((string) $contact->last_name),
+            // Legacy campaigns may still use {{first_name}}; use the company
+            // name so those messages keep a useful greeting.
+            'first_name' => $company ?: 'there',
+            'company' => $company,
             'full_name' => $this->clean($contact->full_name),
             'email' => $this->clean($contact->email),
             'position' => $this->clean((string) $contact->position),
@@ -69,14 +74,19 @@ class EmailRenderer
 
     public function signatureHtml(?EmailAccount $account): string
     {
-        $signature = trim((string) $account?->signature);
+        return $this->signatureHtmlFromContent((string) $account?->signature);
+    }
 
-        if ($signature === '') {
+    public function signatureHtmlFromContent(string $signature): string
+    {
+        $html = EmailSignature::render($signature);
+
+        if ($html === '') {
             return '';
         }
 
         return '<div style="margin-top:24px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.6;color:#334155;">'
-            .nl2br(e($signature), false)
+            .$html
             .'</div>';
     }
 }

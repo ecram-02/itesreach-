@@ -8,6 +8,17 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 class EmailBody
 {
     /**
+     * Recognise real HTML tags without treating plain-text email addresses
+     * in angle brackets (for example "ITES <info@itesmw.com>") as markup.
+     */
+    private const HTML_TAG_PATTERN = '/<\/?(?:a|abbr|address|article|aside|b|blockquote|body|br|caption|center|code|col|colgroup|dd|del|div|dl|dt|em|figcaption|figure|font|footer|h[1-6]|head|header|hr|html|i|iframe|img|ins|li|main|mark|meta|nav|o:p|ol|p|pre|s|section|small|span|strike|strong|style|sub|sup|table|tbody|td|tfoot|th|thead|time|title|tr|u|ul|wbr)\b[^>]*>/i';
+
+    public static function looksLikeHtml(string $content): bool
+    {
+        return preg_match(self::HTML_TAG_PATTERN, $content) === 1;
+    }
+
+    /**
      * Turn pasted content into safe HTML. Plain text becomes paragraphs;
      * pasted HTML keeps its safe formatting.
      */
@@ -19,7 +30,7 @@ class EmailBody
             return '';
         }
 
-        if (! preg_match('/<\/?[a-z][^>]*>/i', $content)) {
+        if (! self::looksLikeHtml($content)) {
             $paragraphs = preg_split('/\n{2,}/', $content) ?: [];
             $html = '';
 

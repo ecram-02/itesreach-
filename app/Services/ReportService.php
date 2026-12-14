@@ -37,7 +37,7 @@ class ReportService
         $summary['timezone'] = $timezone;
 
         return DB::transaction(function () use ($existing, $summary, $start, $timezone, $actor) {
-            $report = $existing ?? new DailyReport();
+            $report = $existing ?? new DailyReport;
             $report->fill([
                 'report_date' => $start->toDateString(),
                 'timezone' => $timezone,
@@ -165,7 +165,7 @@ class ReportService
             ->selectRaw('contact_id, count(*) as sent')
             ->groupBy('contact_id')
             ->orderByDesc('sent')
-            ->with('contact:id,first_name,last_name,email')
+            ->with('contact:id,company,email')
             ->limit(10)
             ->get()
             ->map(fn (EmailMessage $message) => [
@@ -260,7 +260,7 @@ class ReportService
     public function nextScheduledSends(?User $viewer = null, int $limit = 5): Collection
     {
         return ScheduledFollowUp::query()
-            ->with(['campaign:id,name', 'contact:id,first_name,last_name,email'])
+            ->with(['campaign:id,name', 'contact:id,company,email'])
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->when($viewer !== null, fn ($query) => $query->whereHas('campaign', fn ($campaign) => $campaign->visibleTo($viewer)))
             ->orderBy('scheduled_for')

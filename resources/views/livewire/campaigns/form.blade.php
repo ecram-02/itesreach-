@@ -76,12 +76,12 @@
 
                     <x-panel title="Email message" description="Paste the email you want to send. Plain text and formatted content are both supported." class="form-panel">
                         <div class="form-grid">
-                            <x-field label="Email subject" name="subject" class="field-full" required hint="You can use merge variables such as first_name and category.">
+                            <x-field label="Email subject" name="subject" class="field-full" required hint="You can use merge variables such as company, position and category.">
                                 <input type="text" class="form-control @error('subject') is-invalid @enderror" wire:model="subject" placeholder="Subject line recipients will see">
                             </x-field>
 
                             <x-field label="Email body" name="body_html" class="field-full" required hint="Paste from Word, Google Docs, your email client or type here. Basic formatting is kept and merge variables are filled in per recipient.">
-                                <textarea class="form-textarea @error('body_html') is-invalid @enderror" wire:model.live.debounce.500ms="body_html" rows="14" placeholder="Dear @{{first_name}},&#10;&#10;Paste or type your message here…"></textarea>
+                                <textarea class="form-textarea @error('body_html') is-invalid @enderror" wire:model.live.debounce.500ms="body_html" rows="14" placeholder="Hello @{{company}},&#10;&#10;Paste or type your message here…"></textarea>
                             </x-field>
                         </div>
 

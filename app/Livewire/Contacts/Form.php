@@ -3,8 +3,11 @@
 namespace App\Livewire\Contacts;
 
 use App\Models\Contact;
+use App\Models\Suppression;
 use App\Models\User;
+use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -17,9 +20,7 @@ class Form extends Component
 
     public bool $isEditing = false;
 
-    public string $first_name = '';
-
-    public string $last_name = '';
+    public string $company = '';
 
     public string $email = '';
 
@@ -43,8 +44,7 @@ class Form extends Component
             $this->authorize('update', $contact);
             $this->contact = $contact;
             $this->isEditing = true;
-            $this->first_name = (string) $contact->first_name;
-            $this->last_name = (string) $contact->last_name;
+            $this->company = (string) $contact->company;
             $this->email = (string) $contact->email;
             $this->position = (string) $contact->position;
             $this->phone = (string) $contact->phone;
@@ -59,8 +59,8 @@ class Form extends Component
 
         $this->authorize('create', Contact::class);
         $this->assigned_officer_id = auth()->id();
-        $this->country = (string) app(\App\Services\ApplicationSettingsService::class)->get('app.default_country', 'Malawi');
-        $this->timezone = (string) app(\App\Services\ApplicationSettingsService::class)->timezone();
+        $this->country = (string) app(ApplicationSettingsService::class)->get('app.default_country', 'Malawi');
+        $this->timezone = (string) app(ApplicationSettingsService::class)->timezone();
     }
 
     public function save(): void
@@ -69,9 +69,8 @@ class Form extends Component
         $canAssign = auth()->user()->can('contacts.view.all');
 
         $validated = $this->validate([
-            'first_name' => ['required', 'string', 'max:120'],
-            'last_name' => ['nullable', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('contacts', 'email')->ignore($this->contact?->id)],
+            'company' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('contacts', 'email')->ignore($this->contact?->id)],
             'position' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
             'country' => ['nullable', 'string', 'max:80'],
@@ -81,10 +80,11 @@ class Form extends Component
             'timezone' => ['nullable', 'string', 'max:64'],
         ]);
 
+        $validated['company'] = trim($validated['company']);
         $validated['email'] = strtolower($validated['email']);
         $validated['assigned_officer_id'] = $canAssign ? $validated['assigned_officer_id'] : $userId;
 
-        $suppressed = \App\Models\Suppression::query()->where('email', $validated['email'])->first();
+        $suppressed = Suppression::query()->where('email', $validated['email'])->first();
 
         if ($suppressed) {
             $this->addError('email', 'This address is on the suppression list and cannot be added to outreach.');

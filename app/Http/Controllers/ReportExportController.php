@@ -56,7 +56,7 @@ class ReportExportController extends Controller
 
         $recipients = $campaign->campaignContacts()
             ->with([
-                'contact:id,first_name,last_name,email,position',
+                'contact:id,company,email,position',
                 'messages' => fn ($query) => $query->incoming()->orderByDesc('received_at'),
                 'scheduledFollowUps' => fn ($query) => $query
                     ->where('status', ScheduledFollowUp::STATUS_PENDING)
@@ -120,7 +120,7 @@ class ReportExportController extends Controller
         $timezone = $campaign->timezone ?: app(ApplicationSettingsService::class)->timezone();
 
         $nextSend = $campaign->scheduledFollowUps()
-            ->with('contact:id,first_name,last_name')
+            ->with('contact:id,company')
             ->where('status', ScheduledFollowUp::STATUS_PENDING)
             ->orderBy('scheduled_for')
             ->first();
@@ -167,7 +167,7 @@ class ReportExportController extends Controller
 
     private function excel(string $title, array $summary, string $generatedBy, string $filename)
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Report');
 

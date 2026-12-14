@@ -10,6 +10,54 @@ use Illuminate\Support\Facades\Validator;
 
 class ContactImportService
 {
+    /**
+     * Accept the friendly headings used in the downloadable template as well
+     * as the older snake_case headings, so ordinary spreadsheet users do not
+     * need to rename their columns before uploading.
+     */
+    private static function normalizeHeader(string $header): string
+    {
+        $header = strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', $header) ?? $header));
+        $header = preg_replace('/[^a-z0-9]+/', ' ', $header) ?? $header;
+        $header = trim(preg_replace('/\s+/', ' ', $header) ?? $header);
+
+        $aliases = [
+            'company' => 'company',
+            'company name' => 'company',
+            'organisation' => 'company',
+            'organization' => 'company',
+            'organisation name' => 'company',
+            'organization name' => 'company',
+            'business' => 'company',
+            'business name' => 'company',
+            'employer' => 'company',
+            'institution' => 'company',
+            'email' => 'email',
+            'e mail' => 'email',
+            'email address' => 'email',
+            'e mail address' => 'email',
+            'emailaddress' => 'email',
+            'mail' => 'email',
+            'phone' => 'phone',
+            'phone number' => 'phone',
+            'telephone' => 'phone',
+            'tel' => 'phone',
+            'mobile' => 'phone',
+            'mobile number' => 'phone',
+            'position' => 'position',
+            'job title' => 'position',
+            'role' => 'position',
+            'country' => 'country',
+            'notes' => 'notes',
+            'note' => 'notes',
+            'comments' => 'notes',
+            'category' => 'category',
+            'group' => 'category',
+        ];
+
+        return $aliases[$header] ?? str_replace(' ', '_', $header);
+    }
+
     public function import(UploadedFile $file, User $actor, ?string $category = null): array
     {
         $category = $category !== null ? trim($category) : null;
@@ -22,13 +70,12 @@ class ContactImportService
         }
 
         $headers = fgetcsv($handle, 0, ',', '"', '');
-        $headers = array_map(fn ($header) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $header))), $headers ?: []);
-        $required = ['email', 'first_name'];
+        $headers = array_map(fn ($header) => self::normalizeHeader((string) $header), $headers ?: []);
 
-        if (! $headers || count(array_intersect($required, $headers)) < count($required)) {
+        if (! $headers || ! in_array('company', $headers, true) || ! in_array('email', $headers, true)) {
             fclose($handle);
 
-            return ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => ['The CSV must include a header row with at least first_name and email columns.']];
+            return ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => ['The file must include Company name and Email columns.']];
         }
 
         $summary = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => []];
@@ -49,7 +96,7 @@ class ContactImportService
             }
 
             $data = array_fill_keys([
-                'first_name', 'last_name', 'email', 'position', 'phone',
+                'company', 'email', 'position', 'phone',
                 'country', 'category', 'notes',
             ], '');
 
@@ -58,8 +105,7 @@ class ContactImportService
             }
 
             $validator = Validator::make($data, [
-                'first_name' => ['required', 'string', 'max:120'],
-                'last_name' => ['nullable', 'string', 'max:120'],
+                'company' => ['required', 'string', 'max:120'],
                 'email' => ['required', 'email', 'max:255'],
                 'position' => ['nullable', 'string', 'max:120'],
                 'phone' => ['nullable', 'string', 'max:40'],
@@ -93,8 +139,7 @@ class ContactImportService
 
             try {
                 $attributes = [
-                    'first_name' => $data['first_name'],
-                    'last_name' => $data['last_name'] ?: null,
+                    'company' => $data['company'],
                     'email' => $email,
                     'position' => $data['position'] ?: null,
                     'phone' => $data['phone'] ?: null,

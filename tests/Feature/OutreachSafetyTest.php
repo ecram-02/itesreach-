@@ -24,6 +24,7 @@ use App\Services\SmtpMailer;
 use App\Support\Access\RoleCatalogue;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -212,6 +213,101 @@ class OutreachSafetyTest extends TestCase
         $this->assertNotFalse($unsubscribePosition);
         $this->assertLessThan($unsubscribePosition, $signaturePosition);
         $this->assertStringContainsString('Ecram Mnthali', $content['text']);
+        $this->assertStringContainsString('ITES Outreach', $content['text']);
+    }
+
+    public function test_html_signatures_keep_safe_formatting_and_drop_scripts_and_event_handlers(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $account->update(['signature' => '<p style="color: #123456; font-weight: 700" onclick="alert(1)">'
+            .'Ecram <strong>Mnthali</strong></p>'
+            .'<script>alert(1)</script>'
+            .'<a href="javascript:alert(1)" style="text-decoration: none">ITES</a>']);
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            $member,
+        );
+
+        $this->assertStringContainsString(
+            '<p style="color: #123456; font-weight: 700">Ecram <strong>Mnthali</strong></p>',
+            $content['html'],
+        );
+        $this->assertStringContainsString('<a style="text-decoration: none">ITES</a>', $content['html']);
+        $this->assertStringNotContainsString('<script', $content['html']);
+        $this->assertStringNotContainsString('onclick', $content['html']);
+        $this->assertStringNotContainsString('javascript:', $content['html']);
+        $this->assertStringContainsString('Ecram Mnthali', $content['text']);
+    }
+
+    public function test_plain_text_signatures_keep_email_addresses_in_angle_brackets(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $account->update(['signature' => "Ecram Mnthali\nITES <info@itesmw.com>"]);
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            $member,
+        );
+
+        $this->assertStringContainsString('Ecram Mnthali<br>', $content['html']);
+        $this->assertStringContainsString('ITES &lt;info@itesmw.com&gt;', $content['html']);
+        $this->assertStringContainsString('ITES <info@itesmw.com>', $content['text']);
+    }
+
+    public function test_html_signature_files_with_style_blocks_are_inlined_before_sending(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $account->update(['signature' => '<!doctype html><html><head>'
+            .'<style>.sig-name{color:#123456;font-weight:700}</style>'
+            .'</head><body><p class="sig-name">Ecram <strong>Mnthali</strong></p>'
+            .'<p>ITES Outreach</p></body></html>']);
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            $member,
+        );
+
+        $this->assertStringContainsString(
+            '<p style="color: #123456; font-weight: 700">Ecram <strong>Mnthali</strong></p>',
+            $content['html'],
+        );
+        $this->assertStringContainsString('<p>ITES Outreach</p>', $content['html']);
+        $this->assertStringNotContainsString('<style', $content['html']);
+        $this->assertStringContainsString('ITES Outreach', $content['text']);
+    }
+
+    public function test_html_signature_files_keep_document_level_typography(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $account->update(['signature' => '<!doctype html><html><head>'
+            .'<style>.sig-name{color:#123456;font-weight:700}</style>'
+            .'</head><body style="font-family: Georgia, serif; font-size: 15px; color: #222;">'
+            .'<p class="sig-name">Ecram <strong>Mnthali</strong></p>'
+            .'<p>ITES Outreach</p></body></html>']);
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            $member,
+        );
+
+        $this->assertStringContainsString(
+            '<div style="font-family: Georgia, serif; font-size: 15px; color: #222">',
+            $content['html'],
+        );
+        $this->assertStringContainsString(
+            '<p style="color: #123456; font-weight: 700">Ecram <strong>Mnthali</strong></p>',
+            $content['html'],
+        );
+        $this->assertStringContainsString('<p>ITES Outreach</p>', $content['html']);
         $this->assertStringContainsString('ITES Outreach', $content['text']);
     }
 
@@ -500,8 +596,7 @@ class OutreachSafetyTest extends TestCase
     {
         $admin = $this->admin();
         $contact = Contact::query()->create([
-            'first_name' => 'Amina',
-            'last_name' => 'Banda',
+            'company' => 'Amina Banda',
             'email' => 'amina.dashboard@example.test',
             'assigned_officer_id' => $admin->id,
             'status' => Contact::STATUS_CONTACTED,
@@ -614,7 +709,7 @@ class OutreachSafetyTest extends TestCase
         $this->get('/t/open/'.$message->tracking_token)->assertForbidden();
         $this->assertSame(0, $message->fresh()->open_count);
 
-        $signed = \Illuminate\Support\Facades\URL::signedRoute('tracking.open', [
+        $signed = URL::signedRoute('tracking.open', [
             'message' => $message->tracking_token,
         ]);
 
@@ -640,7 +735,7 @@ class OutreachSafetyTest extends TestCase
 
         $encoded = rtrim(strtr(base64_encode('https://example.test/offer'), '+/', '-_'), '=');
 
-        $signed = \Illuminate\Support\Facades\URL::signedRoute('tracking.click', [
+        $signed = URL::signedRoute('tracking.click', [
             'message' => $message->tracking_token,
             'url' => $encoded,
         ]);
@@ -695,8 +790,7 @@ class OutreachSafetyTest extends TestCase
         ]);
 
         $contact ??= Contact::query()->create([
-            'first_name' => 'Test',
-            'last_name' => 'Contact '.$suffix,
+            'company' => 'Test',
             'email' => 'contact'.($suffix ?: uniqid()).'@example.test',
             'status' => Contact::STATUS_CONTACTED,
         ]);

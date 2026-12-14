@@ -9,6 +9,7 @@ use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\ImapSyncService;
 use App\Services\SmtpMailer;
+use App\Support\EmailSignature;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -38,6 +39,8 @@ class Index extends Component
 
     public string $signature = '';
 
+    public $signatureFile = null;
+
     public string $display_name = '';
 
     public bool $is_active = true;
@@ -49,6 +52,9 @@ class Index extends Component
 
     #[Locked]
     public int $setupStep = 1;
+
+    #[Locked]
+    public int $formStep = 1;
 
     public bool $showGuideImages = false;
 
@@ -74,7 +80,7 @@ class Index extends Component
         $this->authorize('create', EmailAccount::class);
         $this->resetValidation();
         $this->editing = null;
-        $this->reset('email', 'from_name', 'mailbox_password', 'signature', 'display_name');
+        $this->reset('email', 'from_name', 'mailbox_password', 'signature', 'display_name', 'signatureFile');
 
         $this->user_id = auth()->id();
         $this->from_name = auth()->user()->displayName();
@@ -86,6 +92,7 @@ class Index extends Component
 
         $this->is_active = true;
         $this->setupStep = 1;
+        $this->formStep = 1;
         $this->showWebmailGuide = ! $this->onboardingWizard && ! $this->canManageServer;
 
         if (! $this->canManageServer) {
@@ -125,16 +132,19 @@ class Index extends Component
         $this->display_name = $this->from_name;
         $this->mailbox_password = '';
         $this->signature = (string) $account->signature;
+        $this->signatureFile = null;
         $this->is_active = $account->is_active;
         $this->showWebmailGuide = false;
         $this->onboardingWizard = false;
         $this->setupStep = 1;
+        $this->formStep = 1;
         $this->showForm = true;
     }
 
     public function continueToIdentityForm(): void
     {
         $this->showWebmailGuide = false;
+        $this->formStep = 1;
     }
 
     /**
@@ -218,6 +228,125 @@ class Index extends Component
     }
 
     /**
+     * The regular add/edit form is stepped as well so administrators do not
+     * have to scroll through mailbox details, the signature and the review.
+     */
+    public function nextFormStep(): void
+    {
+        if ($this->onboardingWizard) {
+            $this->nextSetupStep();
+
+            return;
+        }
+
+        if ($this->formStep === 1) {
+            if ($this->validateMailboxDetails()) {
+                $this->formStep = 2;
+            }
+
+            return;
+        }
+
+        if ($this->formStep === 2) {
+            $this->validate([
+                'signature' => ['nullable', 'string', 'max:20000'],
+            ], [
+                'signature.max' => 'Keep the signature under 20,000 characters.',
+            ]);
+
+            $this->formStep = 3;
+        }
+    }
+
+    public function previousFormStep(): void
+    {
+        $this->formStep = max(1, $this->formStep - 1);
+    }
+
+    private function validateMailboxDetails(): bool
+    {
+        $passwordRequired = $this->editing === null
+            || blank($this->editing->smtp_password)
+            || blank($this->editing->imap_password)
+            || strcasecmp(trim($this->email), $this->editing->email) !== 0;
+
+        $this->validate([
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+            'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
+            'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
+            'is_active' => ['boolean'],
+        ], [
+            'mailbox_password.required' => 'Enter the password for this mailbox. It is used to send email and read replies.',
+        ]);
+
+        $settings = app(ApplicationSettingsService::class);
+
+        if ($settings->mailServerDefaults() === null) {
+            $this->addError('email', 'The mail server is not connected yet. Ask an administrator to complete Settings > Mail server before adding a sender identity.');
+
+            return false;
+        }
+
+        $systemEmail = trim((string) $settings->get('mail.system_email', ''));
+
+        if ($systemEmail !== '' && strcasecmp(trim($this->email), $systemEmail) === 0) {
+            $this->addError('email', 'This address is reserved for system email and cannot be used as a campaign sender.');
+
+            return false;
+        }
+
+        $userId = $this->canManageServer ? (int) ($this->user_id ?: auth()->id()) : (int) auth()->id();
+        $assignedUser = User::query()->find($userId);
+
+        if ($assignedUser === null) {
+            $this->addError('user_id', 'Choose the colleague who owns this mailbox.');
+
+            return false;
+        }
+
+        $senderName = $assignedUser->displayName();
+
+        if ($senderName === '' || str_contains($senderName, '@')) {
+            $this->addError('from_name', 'The mailbox owner needs a real display name, not an email address, before this mailbox can be saved.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    public function loadSignatureFile(): void
+    {
+        $this->validate([
+            'signatureFile' => ['required', 'file', 'max:512', 'mimes:html,htm,txt'],
+        ], [
+            'signatureFile.required' => 'Choose an HTML or text file to load.',
+            'signatureFile.file' => 'The signature must be uploaded as a file.',
+            'signatureFile.max' => 'The signature file must be 512 KB or smaller.',
+            'signatureFile.mimes' => 'Upload an .html, .htm or .txt file.',
+        ]);
+
+        $contents = trim(str_replace("\xEF\xBB\xBF", '', (string) $this->signatureFile?->get()));
+
+        if ($contents === '') {
+            $this->addError('signatureFile', 'That signature file is empty.');
+
+            return;
+        }
+
+        if (mb_strlen($contents) > 20000) {
+            $this->addError('signatureFile', 'The signature must be under 20,000 characters.');
+
+            return;
+        }
+
+        $this->signature = $contents;
+        $this->signatureFile = null;
+        $this->resetValidation('signatureFile');
+        $this->dispatch('notify', type: 'success', message: 'Signature loaded. Review the preview before saving.');
+    }
+
+    /**
      * Keep the setup form ready for a colleague who leaves to create an app
      * password in webmail. The link still opens webmail in a new tab; this
      * method only advances the page underneath it.
@@ -244,6 +373,8 @@ class Index extends Component
         $this->showForm = false;
         $this->editing = null;
         $this->showWebmailGuide = false;
+        $this->signatureFile = null;
+        $this->formStep = 1;
         $this->resetValidation();
     }
 
@@ -324,6 +455,7 @@ class Index extends Component
         $defaults = $settings->mailServerDefaults();
 
         if ($defaults === null) {
+            $this->formStep = 1;
             $this->addError('email', 'The mail server is not connected yet. Ask an administrator to complete Settings > Mail server before adding a sender identity.');
 
             return;
@@ -333,6 +465,7 @@ class Index extends Component
         $assignedUser = User::query()->find($userId);
 
         if ($assignedUser === null) {
+            $this->formStep = 1;
             $this->addError('user_id', 'Choose the colleague who owns this mailbox.');
 
             return;
@@ -347,17 +480,18 @@ class Index extends Component
             'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
-            'signature' => ['nullable', 'string', 'max:4000'],
+            'signature' => ['nullable', 'string', 'max:20000'],
             'is_active' => ['boolean'],
         ], [
             'mailbox_password.required' => 'Enter the password for this mailbox. It is used to send email and read replies.',
-            'signature.max' => 'Keep the signature under 4,000 characters.',
+            'signature.max' => 'Keep the signature under 20,000 characters.',
         ]);
 
         $email = trim($validated['email']);
         $systemEmail = trim((string) $settings->get('mail.system_email', ''));
 
         if ($systemEmail !== '' && strcasecmp($email, $systemEmail) === 0) {
+            $this->formStep = 1;
             $this->addError('email', 'This address is reserved for system email and cannot be used as a campaign sender.');
 
             return;
@@ -366,6 +500,7 @@ class Index extends Component
         $senderName = $assignedUser->displayName();
 
         if ($senderName === '' || str_contains($senderName, '@')) {
+            $this->formStep = 1;
             $this->addError('from_name', 'The mailbox owner needs a real display name, not an email address, before this mailbox can be saved.');
 
             return;
@@ -442,7 +577,9 @@ class Index extends Component
         $this->editing = null;
         $this->mailbox_password = '';
         $this->signature = '';
+        $this->signatureFile = null;
         $this->setupStep = 1;
+        $this->formStep = 1;
 
         if (! $this->canManageServer && auth()->user()->mailbox_setup_required) {
             auth()->user()->forceFill(['mailbox_setup_required' => false])->save();
@@ -556,12 +693,14 @@ class Index extends Component
             'accounts' => EmailAccount::query()
                 ->manageableBy(auth()->user())
                 ->with('user')
+                ->withCount(['campaigns', 'messages'])
                 ->orderByDesc('is_default')
                 ->orderBy('name')
                 ->get(),
             'mailServerReady' => $mailDefaults !== null,
             'mailDefaults' => $mailDefaults,
             'webmailUrl' => $settings->webmailUrl(),
+            'signaturePreview' => EmailSignature::render($this->signature),
             'guideImages' => MailboxGuideImage::query()->get()->keyBy('slot'),
             'canManageGuides' => auth()->user()->can('email_accounts.guides'),
             'users' => $this->canManageServer

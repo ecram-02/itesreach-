@@ -430,13 +430,11 @@ class Form extends Component
             ->when($this->recipientCategory !== '', fn ($query) => $query->where('category', $this->recipientCategory))
             ->when(trim($this->contactSearch) !== '', function ($query) use ($term) {
                 $query->where(function ($inner) use ($term) {
-                    $inner->where('first_name', 'like', $term)
-                        ->orWhere('last_name', 'like', $term)
+                    $inner->where('company', 'like', $term)
                         ->orWhere('email', 'like', $term);
                 });
             })
-            ->orderBy('first_name')
-            ->orderBy('last_name');
+            ->orderBy('company');
     }
 
     public function render()
@@ -454,7 +452,7 @@ class Form extends Component
                 ->visibleTo(auth()->user())
                 ->eligibleForOutreach()
                 ->whereIn('id', $ids)
-                ->orderBy('first_name')
+                ->orderBy('company')
                 ->get();
         }
 

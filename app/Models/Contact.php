@@ -15,16 +15,21 @@ class Contact extends Model
     use HasFactory, SoftDeletes;
 
     public const STATUS_NEW = 'new';
+
     public const STATUS_CONTACTED = 'contacted';
+
     public const STATUS_AWAITING = 'awaiting_response';
+
     public const STATUS_RESPONDED = 'responded';
+
     public const STATUS_BOUNCED = 'bounced';
+
     public const STATUS_UNSUBSCRIBED = 'unsubscribed';
+
     public const STATUS_FAILED = 'failed';
 
     protected $fillable = [
-        'first_name',
-        'last_name',
+        'company',
         'email',
         'position',
         'phone',
@@ -88,12 +93,14 @@ class Contact extends Model
 
     public function getFullNameAttribute(): string
     {
-        return trim($this->first_name.' '.$this->last_name);
+        $company = trim((string) $this->company);
+
+        return $company !== '' ? $company : (string) $this->email;
     }
 
     public function initials(): string
     {
-        return collect([$this->first_name, $this->last_name])
+        return collect(preg_split('/\s+/', trim($this->full_name)) ?: [])
             ->filter()
             ->take(2)
             ->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))

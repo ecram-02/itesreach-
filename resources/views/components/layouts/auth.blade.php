@@ -2,6 +2,15 @@
     'title' => 'Sign in',
     'heading' => null,
 ])
+@php
+    $simTimezone = 'Africa/Blantyre';
+    $simHour = now($simTimezone)->hour;
+    $simGreeting = match (true) {
+        $simHour < 12 => 'Good morning',
+        $simHour < 17 => 'Good afternoon',
+        default => 'Good evening',
+    };
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -26,27 +35,14 @@
                 </span>
             </a>
 
-            <div class="auth-message">
-                <p class="eyebrow">ITES outreach platform</p>
-                <h1>Meaningful conversations, <em>at scale.</em></h1>
-                <p>
-                    Plan campaigns, reach the right people and follow every response.
-                    ITES Reach keeps outreach organised, measured and genuinely personal.
-                </p>
-
-                <div class="auth-features">
-                    <div class="auth-feature">
-                        <span class="auth-feature-icon"><x-icon name="send" :size="13" /></span>
-                        Structured email campaigns through the ITES mail server
-                    </div>
-                    <div class="auth-feature">
-                        <span class="auth-feature-icon"><x-icon name="reply" :size="13" /></span>
-                        Replies tracked automatically, repeat emails stopped when people respond
-                    </div>
-                    <div class="auth-feature">
-                        <span class="auth-feature-icon"><x-icon name="shield" :size="13" /></span>
-                        Granular access, suppression safeguards and a full audit trail
-                    </div>
+            <div class="auth-stage">
+                <div class="auth-message">
+                    <p class="eyebrow">ITES Outreach</p>
+                    <h1>Outreach that feels <em>human.</em></h1>
+                    <p>
+                        Pick the companies you care about, personalise once, send from your
+                        ITES mailbox and follow every reply — all in one calm place.
+                    </p>
                 </div>
             </div>
 

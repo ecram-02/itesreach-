@@ -1,32 +1,29 @@
 <div>
     <x-page-header
         eyebrow="Outreach · Contacts"
-        :title="$isEditing ? 'Edit contact' : 'New contact'"
-        :description="$isEditing ? 'Keep the contact record accurate so merge variables and reporting stay correct.' : 'Add one contact manually. For bulk lists, use CSV import from the contacts page.'"
+        :title="$isEditing ? 'Edit company' : 'New company'"
+        :description="$isEditing ? 'Keep the company record accurate so merge variables and reporting stay correct.' : 'Add one company contact manually. For bulk lists, use CSV import from the contacts page.'"
         :breadcrumbs="$isEditing
             ? [
                 ['label' => 'Dashboard', 'url' => route('dashboard')],
                 ['label' => 'Contacts', 'url' => route('contacts.index')],
                 ['label' => $contact->full_name, 'url' => route('contacts.show', $contact)],
-                ['label' => 'Edit contact'],
+                ['label' => 'Edit company'],
             ]
             : [
                 ['label' => 'Dashboard', 'url' => route('dashboard')],
                 ['label' => 'Contacts', 'url' => route('contacts.index')],
-                ['label' => 'New contact'],
+                ['label' => 'New company'],
             ]"
     />
 
     <form wire:submit="save">
         <div class="form-shell">
             <div class="stack">
-                <x-panel title="Identity" description="The person receiving your outreach." class="form-panel">
+                <x-panel title="Company" description="The company receiving your outreach." class="form-panel">
                     <div class="form-grid">
-                        <x-field label="First name" name="first_name" required>
-                            <input type="text" class="form-control @error('first_name') is-invalid @enderror" wire:model="first_name" autocomplete="given-name">
-                        </x-field>
-                        <x-field label="Last name" name="last_name" optional>
-                            <input type="text" class="form-control @error('last_name') is-invalid @enderror" wire:model="last_name" autocomplete="family-name">
+                        <x-field label="Company name" name="company" class="field-full" required>
+                            <input type="text" class="form-control @error('company') is-invalid @enderror" wire:model="company" autocomplete="organization">
                         </x-field>
                         <x-field label="Email address" name="email" class="field-full" required hint="Each address can only appear once. Suppressed addresses cannot be added.">
                             <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" autocomplete="email">
@@ -79,7 +76,7 @@
                     <button type="submit" class="button button-primary" wire:loading.attr="disabled">
                         <span wire:loading.remove wire:target="save" class="inline">
                             <x-icon name="check" :size="14" />
-                            {{ $isEditing ? 'Save changes' : 'Create contact' }}
+                            {{ $isEditing ? 'Save changes' : 'Create company' }}
                         </span>
                         <span wire:loading wire:target="save" class="inline">
                             <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color:#fff;"></span>

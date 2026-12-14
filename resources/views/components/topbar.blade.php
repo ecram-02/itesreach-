@@ -80,7 +80,7 @@
                 </span>
                 <span class="profile-chevron"><x-icon name="chevron-down" :size="13" /></span>
             </button>
-            <div class="dropdown-panel" style="width: 245px;" x-show="open" x-cloak x-transition.opacity.duration.120ms>
+            <div class="dropdown-panel profile-dropdown-panel" x-show="open" x-cloak x-transition.opacity.duration.120ms>
                 <div class="profile-panel-user">
                     <span class="avatar avatar-teal avatar-large">{{ $user->initials() }}</span>
                     <span>

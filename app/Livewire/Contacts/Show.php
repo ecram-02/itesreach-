@@ -2,13 +2,13 @@
 
 namespace App\Livewire\Contacts;
 
+use App\Models\CampaignContact;
 use App\Models\Contact;
+use App\Models\ScheduledFollowUp;
 use App\Models\Suppression;
 use App\Services\ActivityLogger;
 use App\Services\AuditLogger;
-use App\Services\FollowUpScheduler;
-use App\Models\CampaignContact;
-use App\Models\ScheduledFollowUp;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -51,7 +51,7 @@ class Show extends Component
             return;
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () {
+        DB::transaction(function () {
             Suppression::query()->firstOrCreate(
                 ['email' => $this->contact->email],
                 [
@@ -114,10 +114,10 @@ class Show extends Component
     {
         $this->authorize('delete', $this->contact);
 
-        app(AuditLogger::class)->log('contact.deleted', $this->contact, $this->contact->only(['first_name', 'last_name', 'email']));
+        app(AuditLogger::class)->log('contact.deleted', $this->contact, $this->contact->only(['company', 'email']));
         $this->contact->delete();
 
-        session()->flash('status', 'Contact deleted.');
+        session()->flash('status', 'Company deleted.');
 
         $this->redirect(route('contacts.index'), navigate: true);
     }

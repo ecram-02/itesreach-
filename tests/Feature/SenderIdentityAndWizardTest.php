@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\QueueCampaignEmails;
 use App\Livewire\Campaigns\Form as CampaignForm;
+use App\Livewire\Contacts\Form as ContactForm;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\EmailAccounts\Index as EmailAccountsIndex;
 use App\Livewire\Reports\Index as ReportsIndex;
@@ -202,8 +203,7 @@ class SenderIdentityAndWizardTest extends TestCase
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
         $account = $this->sharedAccount($manager);
         $contact = Contact::query()->create([
-            'first_name' => 'Wizard',
-            'last_name' => 'Recipient',
+            'company' => 'Wizard Recipient',
             'email' => 'wizard.recipient@example.test',
             'assigned_officer_id' => $manager->id,
             'status' => Contact::STATUS_NEW,
@@ -276,7 +276,7 @@ class SenderIdentityAndWizardTest extends TestCase
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
         $account = $this->sharedAccount($manager);
         $contacts = collect(range(1, 3))->map(fn (int $index) => Contact::query()->create([
-            'first_name' => 'Recipient '.$index,
+            'company' => 'Recipient '.$index,
             'email' => 'recipient'.$index.'@example.test',
             'category' => 'Schools',
             'assigned_officer_id' => $manager->id,
@@ -316,8 +316,7 @@ class SenderIdentityAndWizardTest extends TestCase
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
         $account = $this->sharedAccount($manager);
         $contact = Contact::query()->create([
-            'first_name' => 'Pasted',
-            'last_name' => 'Recipient',
+            'company' => 'Pasted Recipient',
             'email' => 'pasted.recipient@example.test',
             'assigned_officer_id' => $manager->id,
             'status' => Contact::STATUS_NEW,
@@ -373,9 +372,9 @@ class SenderIdentityAndWizardTest extends TestCase
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
 
         $csv = <<<'CSV'
-first_name,last_name,email,category
-Alpha,One,alpha@example.test,Old category
-Beta,Two,beta@example.test,
+Company name,Email,Category
+Alpha Ltd,alpha@example.test,Old category
+Beta Ltd,beta@example.test,
 CSV;
 
         Livewire::actingAs($manager)
@@ -389,10 +388,12 @@ CSV;
 
         $this->assertSame(2, Contact::query()->where('category', 'Schools Blantyre')->count());
         $this->assertDatabaseHas('contacts', [
+            'company' => 'Alpha Ltd',
             'email' => 'alpha@example.test',
             'category' => 'Schools Blantyre',
         ]);
         $this->assertDatabaseHas('contacts', [
+            'company' => 'Beta Ltd',
             'email' => 'beta@example.test',
             'category' => 'Schools Blantyre',
         ]);
@@ -407,9 +408,64 @@ CSV;
             ->call('downloadTemplate')
             ->assertFileDownloaded(
                 'ites-reach-contact-import-template.csv',
-                "\xEF\xBB\xBFfirst_name,last_name,email,position,phone,country,notes\n",
+                "\xEF\xBB\xBF\"Company name\",Email\n",
                 'text/csv; charset=UTF-8',
             );
+    }
+
+    public function test_contact_import_accepts_the_simple_company_template(): void
+    {
+        Storage::fake('local');
+
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        $csv = <<<'CSV'
+Company name,Email
+Simple Company,simple.template@example.test
+CSV;
+
+        Livewire::actingAs($manager)
+            ->test(ContactsIndex::class)
+            ->call('openImport')
+            ->set('importCategory', 'Simple template')
+            ->set('importFile', UploadedFile::fake()->createWithContent('contacts.csv', $csv))
+            ->call('import')
+            ->assertHasNoErrors()
+            ->assertSet('importSummary.created', 1);
+
+        $this->assertDatabaseHas('contacts', [
+            'company' => 'Simple Company',
+            'email' => 'simple.template@example.test',
+            'category' => 'Simple template',
+        ]);
+    }
+
+    public function test_company_name_is_the_contact_display_name(): void
+    {
+        $contact = Contact::query()->create([
+            'company' => 'Acme Holdings',
+            'email' => 'jane@acme.test',
+        ]);
+
+        $this->assertSame('Acme Holdings', $contact->full_name);
+        $this->assertSame('AH', $contact->initials());
+    }
+
+    public function test_contact_can_be_saved_with_only_a_company_name_and_email(): void
+    {
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        Livewire::actingAs($manager)
+            ->test(ContactForm::class)
+            ->set('company', 'Acme Holdings')
+            ->set('email', 'hello@acme.test')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('contacts', [
+            'company' => 'Acme Holdings',
+            'email' => 'hello@acme.test',
+        ]);
     }
 
     public function test_campaign_report_is_linked_to_live_data_and_downloads_as_pdf(): void
@@ -431,16 +487,14 @@ CSV;
         ]);
 
         $responded = Contact::query()->create([
-            'first_name' => 'Rita',
-            'last_name' => 'Responded',
+            'company' => 'Rita Responded',
             'email' => 'rita.responded@example.test',
             'assigned_officer_id' => $admin->id,
             'status' => Contact::STATUS_RESPONDED,
         ]);
 
         $awaiting = Contact::query()->create([
-            'first_name' => 'Alan',
-            'last_name' => 'Awaiting',
+            'company' => 'Alan Awaiting',
             'email' => 'alan.awaiting@example.test',
             'assigned_officer_id' => $admin->id,
             'status' => Contact::STATUS_AWAITING,
@@ -561,6 +615,25 @@ CSV;
         $this->assertSame('Updated Public Name', $account->fresh()->from_name);
     }
 
+    public function test_accounts_with_history_explain_why_the_delete_button_is_disabled(): void
+    {
+        $this->configureMailServer();
+
+        $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);
+        $account = $this->sharedAccount($admin);
+
+        EmailMessage::query()->create([
+            'email_account_id' => $account->id,
+            'direction' => EmailMessage::DIRECTION_INCOMING,
+            'kind' => EmailMessage::KIND_REPLY,
+            'status' => EmailMessage::STATUS_RECEIVED,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(EmailAccountsIndex::class)
+            ->assertSee('This account has synced messages. Disable it instead to preserve conversation history.');
+    }
+
     public function test_administrator_cannot_send_from_a_colleagues_mailbox(): void
     {
         $this->configureMailServer();
@@ -590,8 +663,7 @@ CSV;
         $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
         $account = $this->sharedAccount($manager);
         $contact = Contact::query()->create([
-            'first_name' => 'Metadata',
-            'last_name' => 'Recipient',
+            'company' => 'Metadata Recipient',
             'email' => 'metadata.recipient@example.test',
             'assigned_officer_id' => $manager->id,
             'status' => Contact::STATUS_NEW,
@@ -703,16 +775,14 @@ CSV;
         ]);
 
         $responder = Contact::query()->create([
-            'first_name' => 'Rita',
-            'last_name' => 'Responder',
+            'company' => 'Rita Responder',
             'email' => 'rita.responder@example.test',
             'assigned_officer_id' => $admin->id,
             'status' => Contact::STATUS_RESPONDED,
         ]);
 
         $awaiting = Contact::query()->create([
-            'first_name' => 'Noah',
-            'last_name' => 'Waiting',
+            'company' => 'Noah Waiting',
             'email' => 'noah.waiting@example.test',
             'assigned_officer_id' => $admin->id,
             'status' => Contact::STATUS_AWAITING,
