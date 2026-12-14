@@ -10,6 +10,7 @@ use App\Services\ApplicationSettingsService;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -49,6 +50,16 @@ class SystemMailboxTest extends TestCase
 
         $raw = ApplicationSetting::query()->where('key', 'mail.system_password')->value('value');
         $this->assertNotSame('system-secret', $raw);
+    }
+
+    public function test_new_settings_are_visible_when_the_cached_records_are_stale(): void
+    {
+        Cache::put(ApplicationSettingsService::CACHE_KEY, [], now()->addDay());
+
+        $settings = app(ApplicationSettingsService::class);
+
+        $this->assertArrayHasKey('mail.system_email', $settings->all());
+        $this->assertSame('', $settings->get('mail.system_email'));
     }
 
     public function test_password_resets_use_the_system_mailbox(): void

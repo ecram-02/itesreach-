@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Crypt;
 
 class ApplicationSettingsService
 {
-    public const CACHE_KEY = 'ites-reach.application-settings.v2';
+    public const CACHE_KEY = 'ites-reach.application-settings.v3';
 
     /**
      * Canonical settings definitions. Values here are safe application defaults.
@@ -245,28 +245,37 @@ class ApplicationSettingsService
 
     public function all(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
-            $stored = ApplicationSetting::query()->get()->keyBy('key');
-            $settings = [];
-
-            foreach (self::definitions() as $key => $definition) {
-                $record = $stored->get($key);
-                $raw = $record?->value;
-                $encrypted = (bool) ($definition['encrypted'] ?? false) || (bool) $record?->is_encrypted;
-
-                $settings[$key] = [
-                    'value' => $encrypted ? '' : $this->castOut($raw ?? (string) $definition['value'], $definition['type']),
-                    'type' => $definition['type'],
-                    'group' => $definition['group'],
-                    'label' => $definition['label'],
-                    'description' => $definition['description'] ?? null,
-                    'encrypted' => $encrypted,
-                    'has_secret' => $encrypted && $raw !== null && $raw !== '',
-                ];
-            }
-
-            return $settings;
+        $stored = Cache::rememberForever(self::CACHE_KEY, function (): array {
+            return ApplicationSetting::query()
+                ->get()
+                ->mapWithKeys(fn (ApplicationSetting $record): array => [
+                    $record->key => [
+                        'value' => $record->value,
+                        'is_encrypted' => (bool) $record->is_encrypted,
+                    ],
+                ])
+                ->all();
         });
+
+        $settings = [];
+
+        foreach (self::definitions() as $key => $definition) {
+            $record = $stored[$key] ?? null;
+            $raw = $record['value'] ?? null;
+            $encrypted = (bool) ($definition['encrypted'] ?? false) || (bool) ($record['is_encrypted'] ?? false);
+
+            $settings[$key] = [
+                'value' => $encrypted ? '' : $this->castOut($raw ?? (string) $definition['value'], $definition['type']),
+                'type' => $definition['type'],
+                'group' => $definition['group'],
+                'label' => $definition['label'],
+                'description' => $definition['description'] ?? null,
+                'encrypted' => $encrypted,
+                'has_secret' => $encrypted && $raw !== null && $raw !== '',
+            ];
+        }
+
+        return $settings;
     }
 
     public function get(string $key, mixed $default = null): mixed
