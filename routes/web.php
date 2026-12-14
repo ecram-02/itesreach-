@@ -30,6 +30,16 @@ Route::get('/', function () {
         : redirect()->route('login');
 })->name('home');
 
+Route::get('/robots.txt', fn () => response()
+    ->view('seo.robots')
+    ->header('Content-Type', 'text/plain; charset=UTF-8'))
+    ->name('robots');
+
+Route::get('/sitemap.xml', fn () => response()
+    ->view('seo.sitemap')
+    ->header('Content-Type', 'application/xml; charset=UTF-8'))
+    ->name('sitemap');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
     Route::get('/forgot-password', ForgotPassword::class)->name('password.request');

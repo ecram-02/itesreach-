@@ -5,6 +5,7 @@
     $topbarData = app(\App\Support\Navigation\TopbarData::class)->for($currentUser);
     $pageLabel = $navigation->labelForCurrentRoute();
     $automationEnabled = app(\App\Services\ApplicationSettingsService::class)->boolean('automation.enabled', true);
+    $seoDescription = 'ITES Reach is the internal outreach platform for Information Technology & Engineering Services. Manage contacts, campaigns, replies, repeat emails and reports in one place.';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -13,7 +14,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#123B5D">
-    <title>{{ $pageLabel }} · {{ config('app.name') }}</title>
+    <x-seo
+        :title="$pageLabel"
+        :description="$seoDescription"
+        robots="noindex, nofollow"
+        :canonical="false"
+    />
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="preload" as="font" type="font/woff2" href="{{ Vite::asset('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') }}" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

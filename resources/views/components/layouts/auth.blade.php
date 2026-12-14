@@ -1,15 +1,21 @@
 @props([
     'title' => 'Sign in',
-    'heading' => null,
 ])
 @php
-    $simTimezone = 'Africa/Blantyre';
-    $simHour = now($simTimezone)->hour;
-    $simGreeting = match (true) {
-        $simHour < 12 => 'Good morning',
-        $simHour < 17 => 'Good afternoon',
-        default => 'Good evening',
+    $authTitle = match (true) {
+        request()->routeIs('login') => 'Sign in',
+        request()->routeIs('password.request') => 'Reset your password',
+        request()->routeIs('password.reset') => 'Choose a new password',
+        default => $title,
     };
+    $authDescription = match (true) {
+        request()->routeIs('login') => 'Sign in to ITES Reach, the internal outreach platform for Information Technology & Engineering Services. Manage contacts, campaigns, replies, repeat emails and reports in one place.',
+        request()->routeIs('password.request') => 'Reset the password for your ITES Reach account. Enter your ITES email address and we will send you a secure reset link.',
+        request()->routeIs('password.reset') => 'Choose a new password for your ITES Reach account.',
+        default => 'ITES Reach is the internal outreach platform for Information Technology & Engineering Services.',
+    };
+    $authRobots = request()->routeIs('login') ? 'index, follow' : 'noindex, nofollow';
+    $authCanonical = request()->routeIs('login') ? route('login') : false;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -18,7 +24,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#123B5D">
-    <title>{{ $title }} · {{ config('app.name') }}</title>
+    <x-seo
+        :title="$authTitle"
+        :description="$authDescription"
+        :robots="$authRobots"
+        :canonical="$authCanonical"
+    />
+    @if (request()->routeIs('login'))
+        <script type="application/ld+json">
+            {!! json_encode([
+                '@context' => 'https://schema.org',
+                '@type' => 'SoftwareApplication',
+                'name' => config('app.name', 'ITES Reach'),
+                'applicationCategory' => 'BusinessApplication',
+                'operatingSystem' => 'Web',
+                'description' => 'ITES Reach is the internal outreach platform for Information Technology & Engineering Services. It brings contacts, campaigns, replies, repeat emails and reports together in one place.',
+                'url' => route('login'),
+                'inLanguage' => 'en',
+                'publisher' => [
+                    '@type' => 'Organization',
+                    'name' => 'Information Technology & Engineering Services',
+                    'logo' => asset('images/ites-reach-mark.svg'),
+                ],
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+        </script>
+    @endif
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="preload" as="font" type="font/woff2" href="{{ Vite::asset('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') }}" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
