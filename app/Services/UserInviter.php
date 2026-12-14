@@ -55,11 +55,12 @@ class UserInviter
 
             try {
                 if ($user === null) {
-                    $name = $this->nameFromEmail($email);
-
+                    // Do not guess a person's real name from their email address.
+                    // The invitation flow asks them to confirm the name recipients
+                    // will see before the account can send anything.
                     $user = User::query()->create([
-                        'name' => $name,
-                        'display_name' => $name,
+                        'name' => $email,
+                        'display_name' => null,
                         'email' => $email,
                         'password' => Str::password(40),
                         'is_active' => true,
@@ -137,12 +138,4 @@ class UserInviter
         ];
     }
 
-    private function nameFromEmail(string $email): string
-    {
-        $local = Str::before($email, '@');
-        $name = preg_replace('/[^a-zA-Z]+/', ' ', $local) ?? '';
-        $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
-
-        return $name === '' ? 'Colleague' : Str::title($name);
-    }
 }

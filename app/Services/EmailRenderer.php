@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Contact;
+use App\Models\EmailAccount;
 use App\Support\EmailBody;
 
 class EmailRenderer
@@ -18,6 +19,7 @@ class EmailRenderer
         $values = $this->variables($contact, $campaign, $unsubscribeUrl);
         $subject = $this->replace((string) $campaign->subject, $values, false);
         $html = $this->replace((string) $campaign->body_html, $values, true);
+        $html .= $this->signatureHtml($campaign->emailAccount);
         $html .= $this->unsubscribeFooter($unsubscribeUrl);
 
         return [
@@ -63,5 +65,18 @@ class EmailRenderer
             .'You are receiving this message because ITES believes this outreach may be relevant to your work. '
             .'<a href="'.e($url).'" style="color:#2563eb;">Unsubscribe from future outreach</a>.'
             .'</p>';
+    }
+
+    public function signatureHtml(?EmailAccount $account): string
+    {
+        $signature = trim((string) $account?->signature);
+
+        if ($signature === '') {
+            return '';
+        }
+
+        return '<div style="margin-top:24px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.6;color:#334155;">'
+            .nl2br(e($signature), false)
+            .'</div>';
     }
 }

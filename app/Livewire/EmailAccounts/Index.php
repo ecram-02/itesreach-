@@ -10,8 +10,10 @@ use App\Services\AuditLogger;
 use App\Services\ImapSyncService;
 use App\Services\SmtpMailer;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -34,9 +36,19 @@ class Index extends Component
 
     public string $mailbox_password = '';
 
+    public string $signature = '';
+
+    public string $display_name = '';
+
     public bool $is_active = true;
 
     public bool $showWebmailGuide = false;
+
+    #[Locked]
+    public bool $onboardingWizard = false;
+
+    #[Locked]
+    public int $setupStep = 1;
 
     public bool $showGuideImages = false;
 
@@ -49,10 +61,10 @@ class Index extends Component
     {
         $this->authorize('viewAny', EmailAccount::class);
         $this->canManageServer = auth()->user()->can('email_accounts.manage');
+        $this->onboardingWizard = ! $this->canManageServer
+            && auth()->user()->mailbox_setup_required;
 
-        if (! $this->canManageServer
-            && (request()->boolean('onboarding') || auth()->user()->mailbox_setup_required)
-            && auth()->user()->can('create', EmailAccount::class)) {
+        if ($this->onboardingWizard && auth()->user()->can('create', EmailAccount::class)) {
             $this->openCreate();
         }
     }
@@ -62,12 +74,19 @@ class Index extends Component
         $this->authorize('create', EmailAccount::class);
         $this->resetValidation();
         $this->editing = null;
-        $this->reset('email', 'from_name', 'mailbox_password');
+        $this->reset('email', 'from_name', 'mailbox_password', 'signature', 'display_name');
 
         $this->user_id = auth()->id();
         $this->from_name = auth()->user()->displayName();
+        $this->display_name = $this->from_name;
+
+        if ($this->onboardingWizard && $this->nameWasGuessedFromEmail(auth()->user())) {
+            $this->display_name = '';
+        }
+
         $this->is_active = true;
-        $this->showWebmailGuide = ! $this->canManageServer;
+        $this->setupStep = 1;
+        $this->showWebmailGuide = ! $this->onboardingWizard && ! $this->canManageServer;
 
         if (! $this->canManageServer) {
             $this->email = auth()->user()->email;
@@ -103,15 +122,99 @@ class Index extends Component
         $this->user_id = $account->user_id ?? auth()->id();
         $this->email = $account->email;
         $this->from_name = User::query()->find($this->user_id)?->displayName() ?? $account->from_name;
+        $this->display_name = $this->from_name;
         $this->mailbox_password = '';
+        $this->signature = (string) $account->signature;
         $this->is_active = $account->is_active;
         $this->showWebmailGuide = false;
+        $this->onboardingWizard = false;
+        $this->setupStep = 1;
         $this->showForm = true;
     }
 
     public function continueToIdentityForm(): void
     {
         $this->showWebmailGuide = false;
+    }
+
+    /**
+     * Older invitations used the part before @ in the email address as a
+     * temporary display name. Do not present that guess as confirmed in the
+     * setup wizard; ask the colleague to enter their real name instead.
+     */
+    private function nameWasGuessedFromEmail(User $user): bool
+    {
+        $name = trim($user->displayName());
+
+        if ($name === '' || str_contains($name, '@')) {
+            return true;
+        }
+
+        $localPart = Str::before($user->email, '@');
+        $guessed = preg_replace('/[^a-zA-Z]+/', ' ', $localPart) ?? '';
+        $guessed = trim(preg_replace('/\s+/', ' ', $guessed) ?? '');
+
+        return $guessed !== '' && strcasecmp($name, Str::title($guessed)) === 0;
+    }
+
+    public function nextSetupStep(): void
+    {
+        if (! $this->onboardingWizard) {
+            return;
+        }
+
+        if ($this->setupStep === 1) {
+            $validated = $this->validate([
+                'display_name' => ['required', 'string', 'max:120', function (string $attribute, mixed $value, $fail): void {
+                    if (str_contains(trim((string) $value), '@')) {
+                        $fail('Enter your real name. An email address cannot be your sender name.');
+                    }
+                }],
+            ], [
+                'display_name.required' => 'Confirm the name recipients should see before continuing.',
+            ]);
+
+            auth()->user()->forceFill([
+                'display_name' => trim($validated['display_name']),
+            ])->save();
+
+            $this->from_name = auth()->user()->displayName();
+            $this->setupStep = 2;
+
+            return;
+        }
+
+        if ($this->setupStep === 2) {
+            $this->validate([
+                'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
+                'mailbox_password' => ['required', 'string', 'max:500'],
+            ], [
+                'mailbox_password.required' => 'Enter the app password for this mailbox.',
+            ]);
+
+            $settings = app(ApplicationSettingsService::class);
+
+            if ($settings->mailServerDefaults() === null) {
+                $this->addError('email', 'Ask an administrator to complete Settings > Mail server before connecting your mailbox.');
+
+                return;
+            }
+
+            $systemEmail = trim((string) $settings->get('mail.system_email', ''));
+
+            if ($systemEmail !== '' && strcasecmp(trim($this->email), $systemEmail) === 0) {
+                $this->addError('email', 'This address is reserved for system email and cannot be used as a campaign sender.');
+
+                return;
+            }
+
+            $this->setupStep = 3;
+        }
+    }
+
+    public function previousSetupStep(): void
+    {
+        $this->setupStep = max(1, $this->setupStep - 1);
     }
 
     /**
@@ -134,6 +237,10 @@ class Index extends Component
 
     public function closeForm(): void
     {
+        if ($this->onboardingWizard) {
+            return;
+        }
+
         $this->showForm = false;
         $this->editing = null;
         $this->showWebmailGuide = false;
@@ -240,9 +347,11 @@ class Index extends Component
             'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'email' => ['required', 'email', 'max:190', Rule::unique('email_accounts', 'email')->ignore($this->editing?->id)],
             'mailbox_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:500'],
+            'signature' => ['nullable', 'string', 'max:4000'],
             'is_active' => ['boolean'],
         ], [
             'mailbox_password.required' => 'Enter the password for this mailbox. It is used to send email and read replies.',
+            'signature.max' => 'Keep the signature under 4,000 characters.',
         ]);
 
         $email = trim($validated['email']);
@@ -256,8 +365,8 @@ class Index extends Component
 
         $senderName = $assignedUser->displayName();
 
-        if ($senderName === '') {
-            $this->addError('from_name', 'The mailbox owner needs a display name before this mailbox can be saved.');
+        if ($senderName === '' || str_contains($senderName, '@')) {
+            $this->addError('from_name', 'The mailbox owner needs a real display name, not an email address, before this mailbox can be saved.');
 
             return;
         }
@@ -267,6 +376,7 @@ class Index extends Component
             'name' => $assignedUser->name,
             'email' => $email,
             'from_name' => $senderName,
+            'signature' => trim((string) ($validated['signature'] ?? '')) ?: null,
             'reply_to' => $this->editing?->reply_to,
             'is_active' => (bool) $validated['is_active'],
             'credential_source' => 'own',
@@ -331,9 +441,12 @@ class Index extends Component
         $this->showForm = false;
         $this->editing = null;
         $this->mailbox_password = '';
+        $this->signature = '';
+        $this->setupStep = 1;
 
         if (! $this->canManageServer && auth()->user()->mailbox_setup_required) {
             auth()->user()->forceFill(['mailbox_setup_required' => false])->save();
+            $this->onboardingWizard = false;
 
             $this->dispatch('notify', type: 'success', message: 'Mailbox saved. Test SMTP and IMAP before sending your first campaign.');
             $this->redirect(route('email-accounts.index'), navigate: true);

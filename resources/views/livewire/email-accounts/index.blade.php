@@ -143,22 +143,176 @@
         </div>
     @endif
 
+    @php
+        $setupTitles = [
+            1 => 'Confirm your name',
+            2 => 'Connect your mailbox',
+            3 => 'Add your email signature',
+        ];
+        $setupDescriptions = [
+            1 => 'Step 1 of 3. Confirm the name recipients see when you send campaigns.',
+            2 => 'Step 2 of 3. Connect your own mailbox with its app password.',
+            3 => 'Step 3 of 3. Add a signature that is included automatically in every email you send.',
+        ];
+    @endphp
+
     <x-modal
         :show="$showForm"
-        close="closeForm"
-        :title="$showWebmailGuide && ! $editing
-            ? 'Connect your mailbox'
-            : ($canManageServer
-                ? ($editing ? 'Edit sending account' : 'Add sending account')
-                : ($editing ? 'Edit sender identity' : 'Add my sender identity'))"
-        :description="$showWebmailGuide && ! $editing
-            ? 'Create a mailbox app password first, then come back to connect your sender identity.'
-            : ($canManageServer
-                ? 'Choose the mailbox owner, then enter their mailbox email and app password. Their profile display name becomes the sender name automatically.'
-                : 'Use your own mailbox. Email is sent from this address using the display name in My profile, and replies are read from the same inbox.')"
+        :close="$onboardingWizard ? null : 'closeForm'"
+        :size="$onboardingWizard ? 'wide' : null"
+        :title="$onboardingWizard
+            ? ($setupTitles[$setupStep] ?? 'Set up your mailbox')
+            : ($showWebmailGuide && ! $editing
+                ? 'Connect your mailbox'
+                : ($canManageServer
+                    ? ($editing ? 'Edit sending account' : 'Add sending account')
+                    : ($editing ? 'Edit sender identity' : 'Add my sender identity')))"
+        :description="$onboardingWizard
+            ? ($setupDescriptions[$setupStep] ?? 'Connect your own mailbox so campaigns send from you.')
+            : ($showWebmailGuide && ! $editing
+                ? 'Create a mailbox app password first, then come back to connect your sender identity.'
+                : ($canManageServer
+                    ? 'Choose the mailbox owner, then enter their mailbox email and app password. Their profile display name becomes the sender name automatically.'
+                    : 'Use your own mailbox. Email is sent from this address using the display name in My profile, and replies are read from the same inbox.'))"
     >
-        @if ($showWebmailGuide && ! $editing)
-            <div class="webmail-guide">
+        @if ($onboardingWizard)
+            <ol class="wizard-steps" aria-label="Mailbox setup steps">
+                @foreach ([1 => 'Your name', 2 => 'Mailbox', 3 => 'Signature'] as $number => $label)
+                    <li class="wizard-step {{ $setupStep === $number ? 'is-active' : '' }} {{ $setupStep > $number ? 'is-complete' : '' }}" @if ($setupStep === $number) aria-current="step" @endif>
+                        <span class="wizard-step-index">
+                            @if ($setupStep > $number)
+                                <x-icon name="check" :size="12" />
+                            @else
+                                {{ $number }}
+                            @endif
+                        </span>
+                        <span class="wizard-step-label">{{ $label }}</span>
+                    </li>
+                @endforeach
+            </ol>
+
+            @if ($setupStep === 1)
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Your sender name</h3>
+                    <p class="form-section-description">Recipients see this name in their inbox. It must be your real name, not your email address.</p>
+
+                    <x-field label="Display name" name="display_name" required hint="You can change this later from My profile.">
+                        <input id="display_name" type="text" class="form-control @error('display_name') is-invalid @enderror" wire:model="display_name" autocomplete="name" autofocus>
+                    </x-field>
+
+                    <div class="alert alert-info" style="margin: 14px 0 0;">
+                        <x-icon name="info" :size="14" />
+                        <div>
+                            Your sign-in email is <strong>{{ auth()->user()->email }}</strong>. The sender name is separate from the email address and is never guessed from it.
+                        </div>
+                    </div>
+                </div>
+            @elseif ($setupStep === 2)
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Mailbox</h3>
+                    <p class="form-section-description">Use your own mailbox so campaigns send from you and replies return to the same inbox.</p>
+
+                    <div class="form-grid">
+                        <x-field label="Mailbox email" name="email" required hint="The address campaigns send from. It is also the SMTP and IMAP username.">
+                            <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" autocomplete="email">
+                        </x-field>
+
+                        <x-field label="Mailbox app password" name="mailbox_password" required hint="Create an app password in webmail, then paste it here. It is encrypted and never shown again.">
+                            <input type="password" class="form-control @error('mailbox_password') is-invalid @enderror" wire:model="mailbox_password" autocomplete="new-password">
+                        </x-field>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 0;">
+                        <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
+                        <div>
+                            @if ($mailServerReady)
+                                <strong>The server settings are managed by your administrator.</strong>
+                                Your email address is the username for both SMTP and IMAP, and your app password connects only your mailbox.
+                                @if ($mailDefaults)
+                                    <div class="account-status-line" style="margin-top: 8px; gap: 6px 16px;">
+                                        <span><strong>SMTP</strong> {{ $mailDefaults['smtp_host'] }}:{{ $mailDefaults['smtp_port'] }} · {{ strtoupper($mailDefaults['smtp_encryption']) }}</span>
+                                        <span><strong>IMAP</strong> {{ $mailDefaults['imap_host'] }}:{{ $mailDefaults['imap_port'] }} · {{ strtoupper($mailDefaults['imap_encryption']) }} · {{ $mailDefaults['imap_folder'] }}</span>
+                                    </div>
+                                @endif
+                            @else
+                                <strong>The mail server is not configured.</strong>
+                                An administrator must enter the SMTP and IMAP server addresses under Settings <x-icon name="chevron-right" :size="11" /> Mail server before this mailbox can be saved.
+                            @endif
+                        </div>
+                    </div>
+
+                    @if ($webmailUrl)
+                        <div class="alert alert-info" style="margin: 12px 0 0;">
+                            <x-icon name="lock" :size="14" />
+                            <div>
+                                <strong>Need an app password?</strong>
+                                Sign in to webmail, create an app password named “ITES Reach”, then paste it above.
+                                <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="record-link">Open webmail</a>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($guideImages->isNotEmpty())
+                        <details class="form-details" style="margin-top: 14px;">
+                            <summary>View the setup screenshots <span>{{ $guideImages->count() }} step{{ $guideImages->count() === 1 ? '' : 's' }}</span></summary>
+
+                            <div class="stack" style="gap: 12px; margin-top: 12px;">
+                                @foreach (['webmail' => 'Open webmail', 'app_password' => 'Create an app password', 'connect' => 'Connect your identity'] as $slot => $label)
+                                    @if ($image = $guideImages->get($slot))
+                                        <div>
+                                            <strong style="font-size: 10.5px; color: var(--ink);">{{ $label }}</strong>
+                                            <a href="{{ $image->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 6px;">
+                                                <img src="{{ $image->url() }}" alt="{{ $image->label() }}" style="width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
+                                            </a>
+                                        </div>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
+                </div>
+            @else
+                <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <h3 class="form-section-title">Email signature</h3>
+                    <p class="form-section-description">This is added automatically to the bottom of every campaign and repeat email you send, before the unsubscribe footer.</p>
+
+                    <x-field label="Signature" name="signature" optional hint="Plain text, up to 4,000 characters. Line breaks are preserved.">
+                        <textarea class="form-textarea @error('signature') is-invalid @enderror" rows="6" wire:model="signature" placeholder="Your name&#10;Your role, ITES&#10;Phone · itesmw.com"></textarea>
+                    </x-field>
+                </div>
+
+                <div class="form-section">
+                    <h3 class="form-section-title">Review</h3>
+                    <dl class="review-grid" style="margin-top: 10px;">
+                        <div>
+                            <dt>Sender name</dt>
+                            <dd>{{ $display_name }}</dd>
+                        </div>
+                        <div>
+                            <dt>Mailbox</dt>
+                            <dd>{{ $email }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="alert {{ $mailServerReady ? 'alert-info' : 'alert-warning' }}" style="margin: 14px 0 0;">
+                        <x-icon :name="$mailServerReady ? 'check' : 'alert-triangle'" :size="14" />
+                        <div>
+                            @if ($mailServerReady)
+                                <strong>Finish setup to connect this mailbox.</strong>
+                                Test SMTP and IMAP on your sender card before sending your first campaign.
+                            @else
+                                <strong>The mail server is not configured yet.</strong>
+                                Ask an administrator to complete Settings <x-icon name="chevron-right" :size="11" /> Mail server, then come back to finish.
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+        @else
+            @if ($showWebmailGuide && ! $editing)
+                <div class="webmail-guide">
                 <div class="webmail-guide-head">
                     <span class="stat-icon stat-icon-teal"><x-icon name="lock" :size="18" /></span>
                     <div>
@@ -250,6 +404,15 @@
         </div>
 
         <div class="form-section">
+            <h3 class="form-section-title">Email signature</h3>
+            <p class="form-section-description">Added automatically to every campaign and repeat email sent from this mailbox, before the unsubscribe footer.</p>
+
+            <x-field label="Signature" name="signature" optional hint="Plain text, up to 4,000 characters. Line breaks are preserved.">
+                <textarea class="form-textarea @error('signature') is-invalid @enderror" rows="5" wire:model="signature" placeholder="Your name&#10;Your role, ITES&#10;Phone · itesmw.com"></textarea>
+            </x-field>
+        </div>
+
+        <div class="form-section">
             <div class="alert {{ $mailServerReady ? 'alert-success' : 'alert-warning' }}" style="margin: 0;">
                 <x-icon :name="$mailServerReady ? 'shield' : 'alert-triangle'" :size="14" />
                 <div>
@@ -274,27 +437,61 @@
             </div>
         </div>
         @endif
+        @endif
 
         <x-slot:footer>
-            <button type="button" class="button button-secondary" wire:click="closeForm">Cancel</button>
-
-            @if ($showWebmailGuide && ! $editing)
-                @if ($webmailUrl)
-                    <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary"
-                        x-on:click="setTimeout(() => $wire.openWebmailSetup(), 800)">
-                        <x-icon name="external-link" :size="14" />
-                        Open webmail
-                    </a>
+            @if ($onboardingWizard)
+                @if ($setupStep > 1)
+                    <button type="button" class="button button-secondary" wire:click="previousSetupStep">
+                        <x-icon name="chevron-left" :size="14" />
+                        Back
+                    </button>
                 @endif
-                <button type="button" class="button button-secondary" wire:click="continueToIdentityForm">
-                    <x-icon name="check" :size="14" />
-                    I have my app password
-                </button>
+
+                @if ($setupStep < 3)
+                    <button type="button" class="button button-primary" wire:click="nextSetupStep" wire:loading.attr="disabled" wire:target="nextSetupStep">
+                        <span wire:loading.remove wire:target="nextSetupStep" class="inline">
+                            Continue
+                            <x-icon name="chevron-right" :size="14" />
+                        </span>
+                        <span wire:loading wire:target="nextSetupStep" class="inline">
+                            <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
+                            Checking…
+                        </span>
+                    </button>
+                @else
+                    <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" wire:target="save" @disabled(! $mailServerReady)>
+                        <span wire:loading.remove wire:target="save" class="inline">
+                            <x-icon name="check" :size="14" />
+                            Finish setup
+                        </span>
+                        <span wire:loading wire:target="save" class="inline">
+                            <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
+                            Saving…
+                        </span>
+                    </button>
+                @endif
             @else
-                <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" @disabled(! $mailServerReady)>
-                    <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Add account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
-                    <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
-                </button>
+                <button type="button" class="button button-secondary" wire:click="closeForm">Cancel</button>
+
+                @if ($showWebmailGuide && ! $editing)
+                    @if ($webmailUrl)
+                        <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary"
+                            x-on:click="setTimeout(() => $wire.openWebmailSetup(), 800)">
+                            <x-icon name="external-link" :size="14" />
+                            Open webmail
+                        </a>
+                    @endif
+                    <button type="button" class="button button-secondary" wire:click="continueToIdentityForm">
+                        <x-icon name="check" :size="14" />
+                        I have my app password
+                    </button>
+                @else
+                    <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" @disabled(! $mailServerReady)>
+                        <span wire:loading.remove wire:target="save" class="inline"><x-icon name="check" :size="14" /> {{ $canManageServer ? ($editing ? 'Save account' : 'Add account') : ($editing ? 'Save identity' : 'Create identity') }}</span>
+                        <span wire:loading wire:target="save" class="inline"><span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span> Saving…</span>
+                    </button>
+                @endif
             @endif
         </x-slot:footer>
     </x-modal>

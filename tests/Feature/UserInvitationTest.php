@@ -51,10 +51,10 @@ class UserInvitationTest extends TestCase
         $jane = User::query()->where('email', 'jane.doe@example.test')->firstOrFail();
         $john = User::query()->where('email', 'john.smith@example.test')->firstOrFail();
 
-        $this->assertSame('Jane Doe', $jane->name);
-        $this->assertSame('Jane Doe', $jane->display_name);
-        $this->assertSame('John Smith', $john->name);
-        $this->assertSame('John Smith', $john->display_name);
+        $this->assertSame('jane.doe@example.test', $jane->name);
+        $this->assertNull($jane->display_name);
+        $this->assertSame('john.smith@example.test', $john->name);
+        $this->assertNull($john->display_name);
         $this->assertTrue($jane->is_active);
         $this->assertTrue($jane->hasRole(RoleCatalogue::OUTREACH_OFFICER));
         $this->assertTrue($john->hasRole(RoleCatalogue::OUTREACH_OFFICER));
@@ -72,6 +72,35 @@ class UserInvitationTest extends TestCase
         });
 
         Mail::assertSentTimes(ColleagueInvite::class, 2);
+    }
+
+    public function test_invitation_email_does_not_invent_a_name_from_the_email_address(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'guess.me@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $sent = null;
+
+        Mail::assertSent(ColleagueInvite::class, function (ColleagueInvite $mail) use (&$sent): bool {
+            $sent = $mail;
+
+            return true;
+        });
+
+        $this->assertNotNull($sent);
+
+        $html = $sent->render();
+
+        $this->assertStringContainsString('Hello there,', $html);
+        $this->assertStringNotContainsString('Guess Me', $html);
     }
 
     public function test_default_expiry_comes_from_application_settings(): void
@@ -170,7 +199,7 @@ class UserInvitationTest extends TestCase
         Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
             ->assertSet('invited', true)
             ->assertSet('invitationMissing', false)
-            ->assertSet('display_name', 'Invited')
+            ->assertSet('display_name', '')
             ->set('display_name', 'Invited Colleague')
             ->set('password', 'NewPassword123')
             ->set('password_confirmation', 'NewPassword123')
@@ -235,7 +264,7 @@ class UserInvitationTest extends TestCase
         ]);
 
         Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
-            ->assertSet('display_name', 'Prepared')
+            ->assertSet('display_name', '')
             ->set('display_name', 'Prepared Colleague')
             ->set('password', 'NewPassword123')
             ->set('password_confirmation', 'NewPassword123')
@@ -272,10 +301,13 @@ class UserInvitationTest extends TestCase
         [$token, $email] = $this->tokenFromUrl($url);
 
         Livewire::test(ResetPassword::class, ['token' => $token, 'email' => $email])
-            ->assertSet('display_name', 'No Display')
-            ->set('display_name', '')
+            ->assertSet('display_name', '')
+            ->set('display_name', 'no.display@example.test')
             ->set('password', 'NewPassword123')
             ->set('password_confirmation', 'NewPassword123')
+            ->call('resetPassword')
+            ->assertHasErrors('display_name')
+            ->set('display_name', '')
             ->call('resetPassword')
             ->assertHasErrors('display_name');
 

@@ -36,7 +36,8 @@ class MailboxOnboardingTest extends TestCase
             ->get(route('email-accounts.index'))
             ->assertOk()
             ->assertSee('Finish setting up your mailbox.')
-            ->assertSee('Connect your mailbox');
+            ->assertSee('Confirm your name')
+            ->assertSee('Step 1 of 3', false);
     }
 
     public function test_connecting_the_first_mailbox_clears_the_setup_requirement_and_opens_the_dashboard(): void
@@ -47,20 +48,34 @@ class MailboxOnboardingTest extends TestCase
 
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
-            ->assertSet('showWebmailGuide', true)
-            ->call('continueToIdentityForm')
-            ->assertSet('showWebmailGuide', false)
-            ->assertSet('from_name', 'Outreach Officer')
+            ->assertSet('onboardingWizard', true)
+            ->assertSet('showForm', true)
+            ->assertSet('setupStep', 1)
+            ->assertSet('display_name', 'Outreach Officer')
+            ->assertSee('Confirm your name')
+            ->call('nextSetupStep')
+            ->assertHasNoErrors()
+            ->assertSet('setupStep', 2)
+            ->assertSee('Connect your mailbox')
+            ->assertSee('mail.ites.mw:587')
+            ->assertSee('mail.ites.mw:993')
             ->set('mailbox_password', 'app-password-secret')
+            ->call('nextSetupStep')
+            ->assertHasNoErrors()
+            ->assertSet('setupStep', 3)
+            ->assertSee('Add your email signature')
+            ->set('signature', "Outreach Officer\nITES Outreach")
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('email-accounts.index'));
 
         $this->assertFalse($officer->fresh()->mailbox_setup_required);
+        $this->assertSame('Outreach Officer', $officer->fresh()->display_name);
         $this->assertDatabaseHas('email_accounts', [
             'user_id' => $officer->id,
             'email' => 'officer@itesmw.com',
             'from_name' => 'Outreach Officer',
+            'signature' => "Outreach Officer\nITES Outreach",
             'credential_source' => 'own',
         ]);
 
@@ -69,7 +84,33 @@ class MailboxOnboardingTest extends TestCase
             ->assertOk();
     }
 
-    public function test_opening_webmail_advances_the_page_to_the_identity_form(): void
+    public function test_the_setup_wizard_does_not_prefill_a_name_guessed_from_the_email_address(): void
+    {
+        $this->configureMailServer();
+
+        $officer = User::factory()->create([
+            'name' => 'guessed.person@itesmw.com',
+            'display_name' => 'Guessed Person',
+            'email' => 'guessed.person@itesmw.com',
+            'is_active' => true,
+            'mailbox_setup_required' => true,
+        ]);
+        $officer->assignRole(RoleCatalogue::OUTREACH_OFFICER);
+
+        Livewire::actingAs($officer)
+            ->test(EmailAccountsIndex::class)
+            ->assertSet('onboardingWizard', true)
+            ->assertSet('display_name', '')
+            ->assertSee('It must be your real name, not your email address.')
+            ->set('display_name', 'Real Colleague')
+            ->call('nextSetupStep')
+            ->assertHasNoErrors()
+            ->assertSet('setupStep', 2);
+
+        $this->assertSame('Real Colleague', $officer->fresh()->display_name);
+    }
+
+    public function test_the_setup_wizard_validates_each_step_before_moving_on(): void
     {
         $this->configureMailServer();
 
@@ -77,14 +118,30 @@ class MailboxOnboardingTest extends TestCase
 
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
-            ->assertSet('showWebmailGuide', true)
-            ->assertSee('setup form will already be open')
-            ->call('openWebmailSetup')
-            ->assertSet('showWebmailGuide', false)
-            ->assertSet('showForm', true)
-            ->assertSet('email', 'officer@itesmw.com')
-            ->assertSee('mail.ites.mw:587')
-            ->assertSee('mail.ites.mw:993');
+            ->set('display_name', '')
+            ->call('nextSetupStep')
+            ->assertHasErrors('display_name')
+            ->assertSet('setupStep', 1)
+            ->set('display_name', 'officer@itesmw.com')
+            ->call('nextSetupStep')
+            ->assertHasErrors('display_name')
+            ->assertSet('setupStep', 1)
+            ->set('display_name', 'Outreach Officer')
+            ->call('nextSetupStep')
+            ->assertHasNoErrors()
+            ->assertSet('setupStep', 2)
+            ->set('mailbox_password', '')
+            ->call('nextSetupStep')
+            ->assertHasErrors('mailbox_password')
+            ->assertSet('setupStep', 2)
+            ->set('mailbox_password', 'app-password-secret')
+            ->call('nextSetupStep')
+            ->assertHasNoErrors()
+            ->assertSet('setupStep', 3)
+            ->call('previousSetupStep')
+            ->assertSet('setupStep', 2)
+            ->call('previousSetupStep')
+            ->assertSet('setupStep', 1);
     }
 
     public function test_administrators_can_upload_and_remove_guide_images(): void
@@ -113,6 +170,7 @@ class MailboxOnboardingTest extends TestCase
 
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
+            ->call('nextSetupStep')
             ->assertSee($url);
 
         Livewire::actingAs($admin)

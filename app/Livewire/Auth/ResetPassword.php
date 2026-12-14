@@ -67,7 +67,7 @@ class ResetPassword extends Component
 
             $this->invitationId = $invitation->id;
             $this->email = $invitation->user->email;
-            $this->display_name = $invitation->user->displayName();
+            $this->display_name = (string) $invitation->user->display_name;
         } elseif ($this->invited) {
             $this->invitationMissing = true;
             $this->addError('email', 'This invitation link is no longer valid. Ask an administrator to send a new one.');
@@ -83,10 +83,12 @@ class ResetPassword extends Component
         ];
 
         if ($this->invitationId !== null) {
-            $rules['display_name'] = ['required', 'string', 'max:120'];
+            $rules['display_name'] = ['required', 'string', 'max:120', 'not_regex:/@/'];
         }
 
-        $this->validate($rules);
+        $this->validate($rules, [
+            'display_name.not_regex' => 'Enter your real name. An email address cannot be your sender name.',
+        ]);
 
         if ($this->invitationId !== null) {
             $this->completeInvitationReset();

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ApplicationSettingsService;
 use App\Services\AuditLogger;
 use App\Services\CampaignSendingService;
+use App\Services\EmailRenderer;
 use App\Support\EmailBody;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -464,9 +465,12 @@ class Form extends Component
             ->orderBy('name')
             ->get();
 
+        $previewBody = EmailBody::prepare($this->body_html);
+        $previewBody .= app(EmailRenderer::class)->signatureHtml($accounts->firstWhere('id', $this->email_account_id));
+
         return view('livewire.campaigns.form', [
             'accounts' => $accounts,
-            'previewBody' => EmailBody::prepare($this->body_html),
+            'previewBody' => $previewBody,
             'rules' => FollowUpRule::query()->where('is_active', true)->with('steps')->orderByDesc('is_default')->orderBy('name')->get(),
             'owners' => auth()->user()->can('campaigns.view.all')
                 ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'display_name'])

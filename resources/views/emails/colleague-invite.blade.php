@@ -28,7 +28,7 @@
 
                     <tr>
                         <td style="padding:36px 34px 30px;">
-                            <p style="margin:0 0 18px;font-size:15px;line-height:1.7;">Hello {{ $user->displayName() }},</p>
+                            <p style="margin:0 0 18px;font-size:15px;line-height:1.7;">Hello {{ $user->display_name ?: 'there' }},</p>
 
                             <p style="margin:0 0 16px;font-size:14px;line-height:1.75;color:#3f5165;">
                                 @if ($invitedByName)

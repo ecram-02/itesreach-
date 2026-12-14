@@ -185,6 +185,36 @@ class OutreachSafetyTest extends TestCase
         $this->assertStringContainsString('Dear Test, this is the campaign message.', $content['html']);
     }
 
+    public function test_campaign_emails_include_the_sender_signature_before_the_unsubscribe_footer(): void
+    {
+        [$campaign, $contact, $account, , $member] = $this->campaignContext();
+
+        $account->update(['signature' => "Ecram Mnthali\nITES Outreach"]);
+
+        $campaign->forceFill([
+            'body_html' => '<p>Dear {{first_name}}, this is the campaign message.</p>',
+        ])->save();
+
+        $content = app(EmailRenderer::class)->render(
+            $contact,
+            $campaign->fresh(),
+            $member,
+        );
+
+        $this->assertStringContainsString('this is the campaign message.', $content['html']);
+        $this->assertStringContainsString('Ecram Mnthali', $content['html']);
+        $this->assertStringContainsString('ITES Outreach', $content['html']);
+
+        $signaturePosition = strpos($content['html'], 'Ecram Mnthali');
+        $unsubscribePosition = strpos($content['html'], 'Unsubscribe from future outreach');
+
+        $this->assertNotFalse($signaturePosition);
+        $this->assertNotFalse($unsubscribePosition);
+        $this->assertLessThan($unsubscribePosition, $signaturePosition);
+        $this->assertStringContainsString('Ecram Mnthali', $content['text']);
+        $this->assertStringContainsString('ITES Outreach', $content['text']);
+    }
+
     public function test_repeat_emails_send_as_fresh_messages_without_threading_headers(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-09 10:00', 'Africa/Blantyre'));

@@ -31,6 +31,7 @@ class EmailAccount extends Model
         'imap_username',
         'imap_password',
         'imap_folder',
+        'signature',
         'daily_limit',
         'per_minute_limit',
         'max_concurrency',

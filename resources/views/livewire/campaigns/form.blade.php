@@ -109,7 +109,7 @@
                                 <p class="muted-small" style="margin: 0;">No mailbox is connected yet. Add your sender identity to choose where this campaign is sent from.</p>
                             @else
                                 <x-field label="Sender identity" name="email_account_id" required hint="Campaign email is sent from your own mailbox, and replies are read from the same inbox.">
-                                    <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model="email_account_id">
+                                    <select class="form-select @error('email_account_id') is-invalid @enderror" wire:model.live="email_account_id">
                                         <option value="">Choose a sender</option>
                                         @foreach ($accounts as $emailAccount)
                                             <option value="{{ $emailAccount->id }}">{{ $emailAccount->from_name }} · {{ $emailAccount->email }}</option>

@@ -1,4 +1,4 @@
-Hello {{ $user->displayName() }},
+Hello {{ $user->display_name ?: 'there' }},
 
 @if ($invitedByName)
 {{ $invitedByName }} has invited you to {{ config('app.name') }}, the outreach platform used by {{ $companyName }}.
