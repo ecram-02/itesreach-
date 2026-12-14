@@ -26,7 +26,7 @@ Edit `.env` and set at minimum:
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://reach.ites.mw
+APP_URL=https://reach.stayvanta.com
 
 DB_HOST=127.0.0.1
 DB_DATABASE=ites_reach
@@ -143,7 +143,7 @@ Point the document root at `/var/www/ites-reach/public`. Example nginx block:
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name reach.ites.mw;
+    server_name reach.stayvanta.com;
     root /var/www/ites-reach/public;
 
     index index.php;
@@ -209,7 +209,7 @@ After logging in as the administrator:
 php artisan about
 php artisan migrate:status
 php artisan queue:monitor default --max=100
-curl -I https://reach.ites.mw/login
+curl -I https://reach.stayvanta.com/login
 ```
 
 - Log in, confirm the dashboard loads without console errors.
