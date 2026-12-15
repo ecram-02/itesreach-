@@ -4,7 +4,7 @@
 
 <div>
     <x-page-header
-        eyebrow="Outreach · Company"
+        eyebrow="Outreach · Contact"
         :title="$contact->full_name"
         :description="collect([$contact->position, $contact->email])->filter()->implode(' · ')"
         :breadcrumbs="[
@@ -17,7 +17,7 @@
             @can('update', $contact)
                 <a href="{{ route('contacts.edit', $contact) }}" class="button button-secondary">
                     <x-icon name="edit" :size="14" />
-                    Edit company
+                    Edit contact
                 </a>
             @endcan
             @can('update', $contact)
@@ -25,7 +25,7 @@
                     <x-confirm-button
                         action="removeSuppression"
                         title="Remove this suppression?"
-                        message="This company will become eligible for future outreach again. Only do this when you have a legitimate basis to contact them."
+                        message="This contact will become eligible for future outreach again. Only do this when you have a legitimate basis to contact them."
                         confirm-label="Remove suppression"
                         icon="shield"
                         class="button button-secondary"
@@ -35,21 +35,21 @@
                 @else
                     <x-confirm-button
                         action="suppress"
-                        title="Suppress this company?"
-                        message="This adds the company’s address to the global suppression list, cancels pending outreach and prevents any further campaign email. This action is recorded in the audit log."
-                        confirm-label="Suppress company"
+                        title="Suppress this contact?"
+                        message="This adds the contact’s address to the global suppression list, cancels pending outreach and prevents any further campaign email. This action is recorded in the audit log."
+                        confirm-label="Suppress contact"
                         icon="shield"
                     >
-                        Suppress company
+                        Suppress contact
                     </x-confirm-button>
                 @endif
             @endcan
             @can('delete', $contact)
                 <x-confirm-button
                     action="delete"
-                    title="Delete this company?"
-                    message="The company record will be removed. Historical messages remain for reporting, but the company cannot be emailed through this record."
-                    confirm-label="Delete company"
+                    title="Delete this contact?"
+                    message="The contact record will be removed. Historical messages remain for reporting, but this address cannot be emailed through this record."
+                    confirm-label="Delete contact"
                     icon="trash"
                 >
                     Delete
@@ -61,6 +61,9 @@
             <span class="avatar" style="width:36px;height:36px;flex-basis:36px;">{{ $contact->initials() }}</span>
             <x-status-pill :tone="$contact->statusTone()" :label="$contact->statusLabel()" />
             <span class="badge">{{ $contact->email }}</span>
+            @if ($contact->category)
+                <span class="badge">{{ $contact->category }}</span>
+            @endif
             @if ($isSuppressed)
                 <span class="badge badge-red">Suppressed</span>
             @endif
@@ -71,7 +74,7 @@
         <div class="alert alert-warning">
             <x-icon name="shield" :size="15" />
             <div>
-                <strong>This company is suppressed.</strong>
+                <strong>This contact is suppressed.</strong>
                 They will not receive campaign emails or automated repeat emails. Reason: {{ $suppression?->reasonLabel() ?? 'unsubscribed' }}
                 @if ($suppression?->created_at) · since {{ $suppression->created_at->format('j M Y') }}@endif.
             </div>
@@ -79,7 +82,7 @@
     @endif
 
     <div class="stat-grid stat-grid-compact">
-        <x-stat-card label="Campaigns" :value="number_format($stats['campaigns'])" icon="campaigns" tone="blue" caption="campaigns this company belongs to" />
+        <x-stat-card label="Campaigns" :value="number_format($stats['campaigns'])" icon="campaigns" tone="blue" caption="campaigns this contact belongs to" />
         <x-stat-card label="Emails sent" :value="number_format($stats['sent'])" icon="send" tone="teal" caption="successful sends" />
         <x-stat-card label="Replies received" :value="number_format($stats['responses'])" icon="reply" tone="green" caption="matched incoming messages" />
         <x-stat-card label="Owner" :value="$contact->assignedOfficer?->name ?? 'Unassigned'" icon="user" tone="navy" caption="relationship officer" />
@@ -87,9 +90,9 @@
 
     <div class="content-grid">
         <div class="stack">
-            <x-panel title="Conversation history" description="Messages exchanged with this company across all campaigns." flush>
+            <x-panel title="Conversation history" description="Messages exchanged with this contact across all campaigns." flush>
                 @if ($messages->isEmpty())
-                    <x-empty-state compact icon="mail" title="No messages yet" description="Emails and replies will appear here once this company is included in a campaign." />
+                    <x-empty-state compact icon="mail" title="No messages yet" description="Emails and replies will appear here once this contact is included in a campaign." />
                 @else
                     <div class="message-thread" style="padding: 14px;">
                         @foreach ($messages as $message)
@@ -136,7 +139,7 @@
                 </form>
             </x-panel>
 
-            <x-panel title="Activity history" description="Every tracked interaction with this company." flush>
+            <x-panel title="Activity history" description="Every tracked interaction with this contact." flush>
                 @if ($activities->isEmpty())
                     <x-empty-state compact icon="activity" title="No activity recorded" description="Sends, replies, notes and suppression events appear here." />
                 @else
@@ -156,14 +159,14 @@
         </div>
 
         <div class="stack">
-            <x-panel title="Company details">
+            <x-panel title="Contact details">
                 <dl class="detail-list">
                     <div class="detail-row"><dt>Email</dt><dd><a href="mailto:{{ $contact->email }}">{{ $contact->email }}</a></dd></div>
                     <div class="detail-row"><dt>Company</dt><dd>{{ $contact->company ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Phone</dt><dd>{{ $contact->phone ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Position</dt><dd>{{ $contact->position ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Country</dt><dd>{{ $contact->country ?? '—' }}</dd></div>
-                    <div class="detail-row"><dt>Category</dt><dd>{{ $contact->category ?? '—' }}</dd></div>
+                    <div class="detail-row"><dt>Group</dt><dd>{{ $contact->category ?? '—' }}</dd></div>
                     <div class="detail-row"><dt>Timezone</dt><dd>{{ $contact->timezone ?? 'Application default' }}</dd></div>
                     <div class="detail-row"><dt>Source</dt><dd>{{ str($contact->source ?? 'manual')->title() }}</dd></div>
                     <div class="detail-row"><dt>Last contacted</dt><dd>{{ $contact->last_contacted_at?->format('j M Y, H:i') ?? 'Never' }}</dd></div>
@@ -172,9 +175,9 @@
                 </dl>
             </x-panel>
 
-            <x-panel title="Campaigns" description="Campaigns this company has been part of." flush>
+            <x-panel title="Campaigns" description="Campaigns this contact has been part of." flush>
                 @if ($campaigns->isEmpty())
-                    <x-empty-state compact icon="campaigns" title="Not in any campaign" description="Add this company as a recipient from a campaign." />
+                    <x-empty-state compact icon="campaigns" title="Not in any campaign" description="Add this contact as a recipient from a campaign." />
                 @else
                     <div class="activity-list">
                         @foreach ($campaigns as $member)

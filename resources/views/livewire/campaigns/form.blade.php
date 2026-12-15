@@ -76,7 +76,7 @@
 
                     <x-panel title="Email message" description="Paste the email you want to send. Plain text and formatted content are both supported." class="form-panel">
                         <div class="form-grid">
-                            <x-field label="Email subject" name="subject" class="field-full" required hint="You can use merge variables such as company, position and category.">
+                            <x-field label="Email subject" name="subject" class="field-full" required hint="You can use merge variables such as company, position and category (the contact’s group).">
                                 <input type="text" class="form-control @error('subject') is-invalid @enderror" wire:model="subject" placeholder="Subject line recipients will see">
                             </x-field>
 
@@ -241,8 +241,8 @@
                                 <x-icon name="search" :size="14" />
                                 <input type="search" wire:model.live.debounce.300ms="contactSearch" placeholder="Search by name or email…" aria-label="Search contacts to add">
                             </label>
-                            <select class="filter-select" wire:model.live="recipientCategory" aria-label="Filter contacts by category">
-                                <option value="">All categories</option>
+                            <select class="filter-select" wire:model.live="recipientCategory" aria-label="Filter contacts by group">
+                                <option value="">All groups</option>
                                 @foreach ($recipientCategories as $item)
                                     <option value="{{ $item }}">{{ $item }}</option>
                                 @endforeach
@@ -291,7 +291,7 @@
                     <div>
                         <small class="muted-small">Selected recipients</small>
                         <strong class="wizard-count">{{ count($selectedContacts) }}</strong>
-                        <p class="muted-small">Choose at least one contact to continue. “Select all matching” includes every contact that matches the current search and category, not only this page.</p>
+                        <p class="muted-small">Choose at least one contact to continue. “Select all matching” includes every contact that matches the current search and group, not only this page.</p>
                     </div>
                     <div class="action-group">
                         <button type="button" class="button button-secondary" wire:click="previousStep">
@@ -340,7 +340,7 @@
                                 <tr>
                                     <th class="row-number-header">#</th>
                                     <th>Contact</th>
-                                    <th>Category</th>
+                                    <th>Group</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>

@@ -2,13 +2,13 @@
     <x-page-header
         eyebrow="Outreach"
         title="Contacts"
-        description="The companies your team is building relationships with. Suppressed, bounced and unsubscribed contacts remain visible but are excluded from outreach."
+        description="The companies your team is building relationships with, organised into groups. Suppressed, bounced and unsubscribed contacts remain visible but are excluded from outreach."
     >
         <x-slot:actions>
             @can('contacts.import')
                 <button type="button" class="button button-secondary" wire:click="openImport">
                     <x-icon name="upload" :size="14" />
-                    Import companies
+                    Import contacts
                 </button>
             @endcan
             @can('contacts.export')
@@ -20,7 +20,7 @@
             @can('contacts.create')
                 <a href="{{ route('contacts.create') }}" class="button button-primary">
                     <x-icon name="plus" :size="14" />
-                    New company
+                    New contact
                 </a>
             @endcan
         </x-slot:actions>
@@ -39,8 +39,8 @@
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
-                <select class="filter-select" wire:model.live="category" aria-label="Filter by category">
-                    <option value="">All categories</option>
+                <select class="filter-select" wire:model.live="category" aria-label="Filter by group">
+                    <option value="">All groups</option>
                     @foreach ($categories as $item)
                         <option value="{{ $item }}">{{ $item }}</option>
                     @endforeach
@@ -59,22 +59,22 @@
                 @endif
             </div>
             <div class="table-toolbar-right">
-                <span class="counter">Showing <strong>{{ $contacts->total() }}</strong> {{ Str::plural('company', $contacts->total()) }}</span>
+                <span class="counter">Showing <strong>{{ $contacts->total() }}</strong> {{ Str::plural('contact', $contacts->total()) }}</span>
             </div>
         </div>
 
         @if ($contacts->isEmpty())
             <x-empty-state
                 icon="users"
-                :title="$hasFilters ? 'No companies match those filters' : 'No companies yet'"
-                :description="$hasFilters ? 'Try a different search or clear the filters to see everyone.' : 'Add company contacts individually or import a CSV. Campaigns draw their audience from this shared contact database.'"
+                :title="$hasFilters ? 'No contacts match those filters' : 'No contacts yet'"
+                :description="$hasFilters ? 'Try a different search or clear the filters to see everyone.' : 'Add contacts individually or import a CSV into a group. Campaigns draw their audience from this shared contact database.'"
             >
                 @if ($hasFilters)
                     <button type="button" class="button button-secondary button-small" wire:click="clearFilters">Clear filters</button>
                 @elseif (auth()->user()->can('contacts.create'))
                     <a href="{{ route('contacts.create') }}" class="button button-primary button-small">
                         <x-icon name="plus" :size="13" />
-                        Add the first company
+                        Add the first contact
                     </a>
                 @endif
             </x-empty-state>
@@ -86,7 +86,7 @@
                             <th class="row-number-header">#</th>
                             <th>Company</th>
                             <th>Status</th>
-                            <th>Category</th>
+                            <th>Group</th>
                             <th>Assigned to</th>
                             <th>Campaigns</th>
                             <th>Last contacted</th>
@@ -138,9 +138,9 @@
                                             <x-confirm-button
                                                 action="delete"
                                                 :params="$contact->id"
-                                                title="Delete this company?"
-                                                message="The company will be removed from the active contact list. Historical campaign messages are kept, but the company cannot be emailed again through this record."
-                                                confirm-label="Delete company"
+                                                title="Delete this contact?"
+                                                message="The contact will be removed from the active list. Historical campaign messages are kept, but this address cannot be emailed again through this record."
+                                                confirm-label="Delete contact"
                                                 icon="trash"
                                                 class="button button-ghost button-small button-icon"
                                             >
@@ -161,14 +161,14 @@
         @endif
     </x-panel>
 
-    <x-modal :show="$showImport" close="closeImport" title="Import company contacts" description="Download the simple template, fill in one company per row, then upload it here." size="wide">
+    <x-modal :show="$showImport" close="closeImport" title="Import contacts" description="Download the simple template, add one contact per row, then upload it here." size="wide">
         @if (empty($importSummary))
             <div class="stack">
                 <div class="alert alert-info">
                     <x-icon name="download" :size="15" />
                     <div>
                         <strong>Use the simple template.</strong>
-                        Company name and Email are both required. That is all you need to import your contacts.
+                        Company name and Email are both required. Every row is added to the group you choose below.
                         <div style="margin-top: 8px;">
                             <button type="button" class="button button-secondary button-small" wire:click="downloadTemplate">
                                 <x-icon name="download" :size="13" />
@@ -178,9 +178,9 @@
                     </div>
                 </div>
 
-                <x-field label="Category name" name="importCategory" required hint="Choose where these contacts are grouped.">
-                    <input type="text" list="contact-category-options" class="form-control @error('importCategory') is-invalid @enderror" wire:model="importCategory" placeholder="e.g. Schools – Blantyre">
-                    <datalist id="contact-category-options">
+                <x-field label="Group name" name="importCategory" required hint="All imported contacts will be added to this group.">
+                    <input type="text" list="contact-group-options" class="form-control @error('importCategory') is-invalid @enderror" wire:model="importCategory" placeholder="e.g. Schools – Blantyre">
+                    <datalist id="contact-group-options">
                         @foreach ($categories as $item)
                             <option value="{{ $item }}"></option>
                         @endforeach
@@ -197,7 +197,7 @@
                 <p class="muted-small" style="margin: 0;">Up to 5,000 contacts per file. Suppressed addresses are skipped automatically.</p>
             </div>
         @else
-            <p class="muted-small" style="margin: 0 0 12px;">Imported into category <strong>{{ $importCategory }}</strong>.</p>
+            <p class="muted-small" style="margin: 0 0 12px;">Imported into group <strong>{{ $importCategory }}</strong>.</p>
             <div class="stat-grid stat-grid-compact" style="margin-bottom: 14px;">
                 <x-stat-card label="Created" :value="number_format($importSummary['created'])" icon="plus" tone="teal" />
                 <x-stat-card label="Updated" :value="number_format($importSummary['updated'])" icon="edit" tone="blue" />
@@ -224,7 +224,7 @@
                 <button type="button" class="button button-primary" wire:click="import" wire:loading.attr="disabled">
                     <span wire:loading.remove wire:target="import" class="inline">
                         <x-icon name="upload" :size="14" />
-                        Import companies
+                        Import contacts
                     </span>
                     <span wire:loading wire:target="import" class="inline">
                         <span class="spinner" style="border-color: rgba(255,255,255,.45); border-top-color:#fff;"></span>

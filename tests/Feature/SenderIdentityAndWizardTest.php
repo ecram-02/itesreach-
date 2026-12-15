@@ -468,6 +468,24 @@ CSV;
         ]);
     }
 
+    public function test_contact_form_suggests_existing_groups_for_related_companies(): void
+    {
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        Contact::query()->create([
+            'company' => 'Existing School',
+            'email' => 'existing.school@example.test',
+            'category' => 'Schools – Blantyre',
+            'assigned_officer_id' => $manager->id,
+        ]);
+
+        Livewire::actingAs($manager)
+            ->test(ContactForm::class)
+            ->assertSee('New contact')
+            ->assertSee('Groups collect many companies')
+            ->assertSee('Schools – Blantyre');
+    }
+
     public function test_campaign_report_is_linked_to_live_data_and_downloads_as_pdf(): void
     {
         $admin = $this->userWithRole(RoleCatalogue::SYSTEM_ADMINISTRATOR);

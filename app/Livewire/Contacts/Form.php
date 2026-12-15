@@ -123,6 +123,13 @@ class Form extends Component
                 ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 : User::query()->whereKey(auth()->id())->get(['id', 'name']),
             'canAssign' => auth()->user()->can('contacts.view.all'),
+            'groups' => Contact::query()
+                ->visibleTo(auth()->user())
+                ->whereNotNull('category')
+                ->where('category', '!=', '')
+                ->distinct()
+                ->orderBy('category')
+                ->pluck('category'),
         ]);
     }
 }
