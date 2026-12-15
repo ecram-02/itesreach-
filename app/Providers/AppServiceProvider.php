@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Services\ApplicationSettingsService;
+use App\Support\MailThreading;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mime\Email;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -40,7 +42,8 @@ class AppServiceProvider extends ServiceProvider
                     'expiresInMinutes' => $expiresInMinutes,
                     'companyName' => $companyName,
                     'supportEmail' => $supportEmail,
-                ]);
+                ])
+                ->withSymfonyMessage(fn (Email $message) => MailThreading::apply($message));
         });
     }
 }

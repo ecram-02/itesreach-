@@ -3,10 +3,12 @@
 namespace App\Mail;
 
 use App\Models\User;
+use App\Support\MailThreading;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 
 class ColleagueInvite extends Mailable
@@ -36,6 +38,13 @@ class ColleagueInvite extends Mailable
         return new Content(
             view: 'emails.colleague-invite',
             text: 'emails.colleague-invite-text',
+        );
+    }
+
+    public function headers(): Headers
+    {
+        return new Headers(
+            references: [MailThreading::uniqueReference()],
         );
     }
 }

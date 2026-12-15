@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\EmailAccount;
+use App\Support\MailThreading;
+use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
-use Symfony\Component\Mime\Header\MailboxListHeader;
 
 class SmtpMailer
 {
@@ -37,7 +39,7 @@ class SmtpMailer
     {
         $transport = $this->transport($account);
 
-        if (! $transport instanceof \Symfony\Component\Mailer\Transport\Smtp\SmtpTransport) {
+        if (! $transport instanceof SmtpTransport) {
             throw new \RuntimeException('The configured transport does not support a connection check.');
         }
 
@@ -62,7 +64,7 @@ class SmtpMailer
     ): void {
         $from = new Address($account->email, $account->from_name);
 
-        $email = (new Email())
+        $email = (new Email)
             ->from($from)
             ->to(new Address($toEmail, $toName))
             ->subject($subject)
@@ -80,9 +82,7 @@ class SmtpMailer
             $headerSet->addIdHeader('In-Reply-To', trim($inReplyTo, '<>'));
         }
 
-        if ($references) {
-            $headerSet->addTextHeader('References', $references);
-        }
+        MailThreading::apply($email, $references);
 
         $headerSet->addTextHeader('X-ITES-Sender', 'ITES Reach');
 
@@ -97,7 +97,7 @@ class SmtpMailer
         try {
             $transport->send($email);
         } finally {
-            if ($transport instanceof \Symfony\Component\Mailer\Transport\Smtp\SmtpTransport) {
+            if ($transport instanceof SmtpTransport) {
                 $transport->stop();
             }
         }
@@ -108,6 +108,6 @@ class SmtpMailer
         $domain = substr(strrchr($account->email, '@') ?: '@ites.mw', 1);
         $domain = $domain ?: 'ites.mw';
 
-        return (string) \Illuminate\Support\Str::uuid().'@'.$domain;
+        return (string) Str::uuid().'@'.$domain;
     }
 }
