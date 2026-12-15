@@ -172,7 +172,7 @@
                     <x-icon name="download" :size="15" />
                     <div>
                         <strong>Use the contact template.</strong>
-                        Company name and Email are required. Position, Phone, Country and Notes are optional. Every row is added to the group you choose below.
+                        It only needs two columns: Company name and Email. Every row is added to the group you choose below.
                         <div style="margin-top: 8px;">
                             <button type="button" class="button button-secondary button-small" wire:click="downloadTemplate">
                                 <x-icon name="download" :size="13" />
