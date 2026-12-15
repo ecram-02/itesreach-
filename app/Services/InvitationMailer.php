@@ -20,6 +20,7 @@ class InvitationMailer
         $timezone = $this->settings->timezone();
         $expiresAt = now($timezone)->addMinutes($expiresInMinutes);
         $companyName = trim((string) $this->settings->get('app.company_name', 'ITES')) ?: 'ITES';
+        $supportEmail = trim((string) $this->settings->get('app.support_email', '')) ?: null;
         $expiresAtLabel = $expiresAt->format('j M Y \a\t H:i').' '.$expiresAt->format('T');
 
         if (! $this->systemMail->apply()) {
@@ -34,6 +35,7 @@ class InvitationMailer
             invitedByName: $invitedBy?->displayName(),
             expiresAtLabel: $expiresAtLabel,
             companyName: $companyName,
+            supportEmail: $supportEmail,
         ));
     }
 }

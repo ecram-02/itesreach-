@@ -21,6 +21,7 @@ class ColleagueInvite extends Mailable
         public ?string $invitedByName = null,
         public string $expiresAtLabel = '',
         public string $companyName = 'ITES',
+        public ?string $supportEmail = null,
     ) {}
 
     public function envelope(): Envelope
