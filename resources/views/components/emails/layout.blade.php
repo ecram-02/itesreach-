@@ -32,7 +32,7 @@
         table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
         img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
         a { color: #2563eb; }
-        @media only screen and (max-width: 620px) {
+        @media only screen and (max-width: 680px) {
             .email-wrap { padding: 18px 10px !important; }
             .email-header { padding: 22px 22px !important; }
             .email-content { padding: 28px 22px 26px !important; }
@@ -51,7 +51,7 @@
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef3f8" style="width:100%;background:#eef3f8;">
         <tr>
             <td class="email-wrap" align="center" style="padding:32px 16px;">
-                <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #dce6f0;border-radius:16px;overflow:hidden;">
+                <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #dce6f0;border-radius:16px;overflow:hidden;">
                     <tr>
                         <td class="email-header" bgcolor="#0b2b44" style="background:#0b2b44;padding:26px 34px;">
                             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
