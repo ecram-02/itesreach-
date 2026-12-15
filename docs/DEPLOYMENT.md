@@ -142,12 +142,28 @@ Point the document root at `/var/www/ites-reach/public`. Example nginx block:
 
 ```nginx
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name reach.stayvanta.com;
     root /var/www/ites-reach/public;
 
     index index.php;
     client_max_body_size 10M;
+
+    # Compress text assets before they leave the server.
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml;
+
+    # Vite fingerprints these filenames, so they can be cached forever.
+    location /build/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;
@@ -164,7 +180,11 @@ server {
 ```
 
 Use TLS. Set `SESSION_SECURE_COOKIE=true` in production so session cookies are only
-sent over HTTPS.
+sent over HTTPS. After changing nginx, run `sudo nginx -t && sudo systemctl reload nginx`.
+
+Without compression and long-lived cache headers, every visit re-downloads the CSS,
+Livewire JavaScript and font files. The settings above cut the first load substantially
+and make repeat visits reuse the hashed assets.
 
 ## 7. SOGo mail server and sender identities
 
@@ -207,10 +227,13 @@ After logging in as the administrator:
 
 ```bash
 php artisan about
+php artisan about --only=cache
 php artisan migrate:status
 php artisan queue:monitor default --max=100
 curl -I https://reach.stayvanta.com/login
 ```
+
+The cache section should show `Config`, `Events`, `Routes` and `Views` as `CACHED`.
 
 - Log in, confirm the dashboard loads without console errors.
 - Confirm the sidebar shows only permitted modules for each role.
@@ -242,12 +265,14 @@ php artisan migrate --force
 php artisan db:seed --force
 npm ci && npm run build
 php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+php artisan optimize
 systemctl restart ites-reach-worker
 php artisan up
 ```
+
+`optimize:clear` removes every production cache so the new code is loaded. Always follow
+it with `php artisan optimize` to rebuild the config, event, route and view caches;
+running only `optimize:clear` leaves the application noticeably slower.
 
 Never run `migrate:fresh` in production. The seeder is idempotent: it creates missing
 roles, permissions, settings and the default rule, and re-syncs role
