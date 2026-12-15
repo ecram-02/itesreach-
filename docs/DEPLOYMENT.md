@@ -155,13 +155,12 @@ server {
     gzip_vary on;
     gzip_min_length 1024;
     gzip_comp_level 6;
-    gzip_types text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml;
+    gzip_types text/plain text/css text/xml text/javascript application/javascript application/json application/xml image/svg+xml;
 
     # Vite fingerprints these filenames, so they can be cached forever.
     location /build/ {
         try_files $uri =404;
-        expires 1y;
-        add_header Cache-Control "public, immutable";
+        add_header Cache-Control "public, max-age=31536000, immutable";
         access_log off;
     }
 
