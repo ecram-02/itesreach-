@@ -9,12 +9,15 @@ use App\Models\EmailAccount;
 use App\Models\User;
 use App\Models\UserInvitation;
 use App\Services\ApplicationSettingsService;
+use App\Services\InvitationMailer;
+use App\Services\UserInviter;
 use App\Support\Access\RoleCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class UserInvitationTest extends TestCase
@@ -372,6 +375,62 @@ class UserInvitationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'valid@example.test']);
         $this->assertDatabaseCount('user_invitations', 0);
         Mail::assertNothingSent();
+    }
+
+    public function test_a_previously_deleted_colleague_can_be_invited_again(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'returning@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors();
+
+        $user = User::query()->where('email', 'returning@example.test')->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('delete', $user->id);
+
+        $this->assertDatabaseMissing('users', ['email' => 'returning@example.test']);
+
+        Livewire::actingAs($admin)
+            ->test(UsersIndex::class)
+            ->call('openInvite')
+            ->set('inviteEmails', 'returning@example.test')
+            ->call('sendInvites')
+            ->assertHasNoErrors()
+            ->assertSet('showInvite', false);
+
+        $this->assertDatabaseHas('users', ['email' => 'returning@example.test']);
+        Mail::assertSentTimes(ColleagueInvite::class, 2);
+    }
+
+    public function test_invitation_failures_report_the_underlying_mail_error(): void
+    {
+        Mail::fake();
+
+        $this->mock(InvitationMailer::class, function ($mock): void {
+            $mock->shouldReceive('send')->andThrow(new RuntimeException('SMTP authentication failed.'));
+        });
+
+        $admin = $this->admin();
+
+        $results = app(UserInviter::class)->invite(
+            ['failed@example.test'],
+            RoleCatalogue::OUTREACH_OFFICER,
+            120,
+            $admin,
+        );
+
+        $this->assertCount(1, $results['failed']);
+        $this->assertStringContainsString('SMTP authentication failed.', $results['failed'][0]['reason']);
+        $this->assertDatabaseMissing('users', ['email' => 'failed@example.test']);
+        $this->assertDatabaseCount('user_invitations', 0);
     }
 
     private function admin(): User

@@ -102,7 +102,7 @@ class UserInviter
 
                 $failed[] = [
                     'email' => $email,
-                    'reason' => 'The invitation email could not be sent.',
+                    'reason' => $this->failureReason($exception),
                 ];
 
                 continue;
@@ -138,4 +138,14 @@ class UserInviter
         ];
     }
 
+    private function failureReason(Throwable $exception): string
+    {
+        $detail = trim(preg_replace('/\s+/', ' ', $exception->getMessage()) ?? '');
+
+        if ($detail === '') {
+            return 'The invitation email could not be sent. Check Settings > System email and the application log.';
+        }
+
+        return 'The invitation email could not be sent: '.Str::limit($detail, 200);
+    }
 }

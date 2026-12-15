@@ -189,6 +189,11 @@
                             <li><strong>{{ $failure['email'] }}</strong> — {{ $failure['reason'] }}</li>
                         @endforeach
                     </ul>
+                    <p class="muted-small" style="margin: 8px 0 0;">
+                        Mail server problems can be fixed under
+                        <a href="{{ route('settings.index') }}" class="record-link"><strong>Settings <x-icon name="chevron-right" :size="11" /> System email</strong></a>.
+                        The full error is also recorded in the application log.
+                    </p>
                 </div>
             </div>
         @endif
