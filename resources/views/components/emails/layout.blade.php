@@ -52,24 +52,9 @@
         <tr>
             <td class="email-wrap" align="center" style="padding:28px 14px;">
                 <table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:520px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
-                    <tr aria-hidden="true">
-                        <td bgcolor="#14b8a6" style="height:3px;background:#14b8a6;font-size:0;line-height:0;">&nbsp;</td>
-                    </tr>
                     <tr>
                         <td class="email-header" bgcolor="#ffffff" style="background:#ffffff;padding:16px 24px;border-bottom:1px solid #eef2f7;">
-                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                                <tr>
-                                    <td width="30" height="30" bgcolor="#123b5d" style="width:30px;height:30px;background:#123b5d;border-radius:7px;text-align:center;vertical-align:middle;font-size:10px;font-weight:800;letter-spacing:.4px;line-height:30px;color:#ffffff;">IR</td>
-                                    <td style="padding-left:9px;">
-                                        <div style="font-size:14px;font-weight:800;letter-spacing:-.3px;line-height:1.2;color:#123b5d;">
-                                            ITES <span style="color:#2563eb;font-weight:500;">Reach</span>
-                                        </div>
-                                        <div style="margin-top:2px;font-size:7.5px;font-weight:700;letter-spacing:1.5px;line-height:1.2;text-transform:uppercase;color:#94a3b8;">
-                                            Intelligent outreach
-                                        </div>
-                                    </td>
-                                </tr>
-                            </table>
+                            <img src="{{ asset('images/ites-reach-logo-email.png') }}" alt="{{ $appName }}" width="220" height="45" style="display:block;width:220px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">
                         </td>
                     </tr>
                     <tr>

@@ -102,7 +102,8 @@ class UserInvitationTest extends TestCase
 
         $html = $sent->render();
 
-        $this->assertStringContainsString('Hello there,', $html);
+        $this->assertStringContainsString('Hello,', $html);
+        $this->assertStringNotContainsString('Hello there', $html);
         $this->assertStringNotContainsString('Guess Me', $html);
     }
 

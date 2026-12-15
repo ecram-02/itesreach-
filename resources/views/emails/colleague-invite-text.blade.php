@@ -1,12 +1,8 @@
-Hello {{ $user->display_name ?: 'there' }},
+Hello,
 
 You're invited to {{ config('app.name') }}
 
-@if ($invitedByName)
-{{ $invitedByName }} has invited you to the {{ $companyName }} outreach team as {{ $roleName }}.
-@else
 You have been invited to the {{ $companyName }} outreach team as {{ $roleName }}.
-@endif
 Set your password to finish setting up your account:
 
 {{ $url }}

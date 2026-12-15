@@ -89,7 +89,6 @@ class UserInviter
                     ]),
                     $expiresInMinutes,
                     $existing !== null ? $user->roleLabel() : $roleName,
-                    $invitedBy,
                 );
             } catch (Throwable $exception) {
                 report($exception);

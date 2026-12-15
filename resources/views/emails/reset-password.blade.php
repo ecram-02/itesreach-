@@ -5,7 +5,7 @@
     :support-email="$supportEmail ?? null"
 >
     <p style="margin:0 0 5px;font-size:12px;line-height:1.6;color:#64748b;">
-        Hello {{ $user->display_name ?: 'there' }},
+        Hello,
     </p>
 
     <h1 class="email-title" style="margin:0 0 10px;font-size:20px;font-weight:700;letter-spacing:-.3px;line-height:1.3;color:#0b2b44;">

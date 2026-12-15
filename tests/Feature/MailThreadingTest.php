@@ -28,7 +28,6 @@ class MailThreadingTest extends TestCase
     public function test_invitation_email_gets_a_unique_references_header(): void
     {
         $invite = new ColleagueInvite(
-            user: User::factory()->make(),
             url: 'https://reach.stayvanta.com/reset-password/example-token',
             expiresInMinutes: 120,
             roleName: 'Outreach Officer',
@@ -56,7 +55,6 @@ class MailThreadingTest extends TestCase
         Mail::purge('array');
 
         $invite = new ColleagueInvite(
-            user: User::factory()->make(),
             url: 'https://reach.stayvanta.com/reset-password/example-token',
             expiresInMinutes: 120,
             roleName: 'Outreach Officer',

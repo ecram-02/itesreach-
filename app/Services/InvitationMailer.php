@@ -14,7 +14,7 @@ class InvitationMailer
         private ApplicationSettingsService $settings,
     ) {}
 
-    public function send(User $user, string $url, int $expiresInMinutes, string $roleName, ?User $invitedBy = null): void
+    public function send(User $user, string $url, int $expiresInMinutes, string $roleName): void
     {
         $expiresInMinutes = max(1, $expiresInMinutes);
         $timezone = $this->settings->timezone();
@@ -27,12 +27,10 @@ class InvitationMailer
             throw new RuntimeException('The system sender is not configured under Settings > System email.');
         }
 
-        Mail::to($user->email, $user->displayName())->send(new ColleagueInvite(
-            user: $user,
+        Mail::to($user->email)->send(new ColleagueInvite(
             url: $url,
             expiresInMinutes: $expiresInMinutes,
             roleName: $roleName,
-            invitedByName: $invitedBy?->displayName(),
             expiresAtLabel: $expiresAtLabel,
             companyName: $companyName,
             supportEmail: $supportEmail,

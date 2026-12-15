@@ -1,4 +1,4 @@
-Hello {{ $user->display_name ?: 'there' }},
+Hello,
 
 Reset your {{ config('app.name') }} password
 

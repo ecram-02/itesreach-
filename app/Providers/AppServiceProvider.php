@@ -34,7 +34,6 @@ class AppServiceProvider extends ServiceProvider
             return (new MailMessage)
                 ->subject('Reset your '.config('app.name').' password')
                 ->view(['html' => 'emails.reset-password', 'text' => 'emails.reset-password-text'], [
-                    'user' => $notifiable,
                     'url' => route('password.reset', [
                         'token' => $token,
                         'email' => $notifiable->getEmailForPasswordReset(),
