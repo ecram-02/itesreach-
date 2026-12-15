@@ -27,7 +27,7 @@ class EmailTemplateTest extends TestCase
             'email' => 'chisomo.banda@example.test',
         ]);
 
-        $html = (new ColleagueInvite(
+        $invite = new ColleagueInvite(
             user: $user,
             url: 'https://reach.stayvanta.com/reset-password/example-token?invited=1',
             expiresInMinutes: 120,
@@ -36,7 +36,37 @@ class EmailTemplateTest extends TestCase
             expiresAtLabel: '15 Dec 2026 at 16:00 CAT',
             companyName: 'ITES',
             supportEmail: 'outreach@ites.mw',
-        ))->render();
+        );
+
+        $html = $invite->render();
+
+        $text = view('emails.colleague-invite-text', [
+            'user' => $user,
+            'url' => $invite->url,
+            'expiresInMinutes' => $invite->expiresInMinutes,
+            'roleName' => $invite->roleName,
+            'invitedByName' => $invite->invitedByName,
+            'expiresAtLabel' => $invite->expiresAtLabel,
+            'companyName' => $invite->companyName,
+            'supportEmail' => $invite->supportEmail,
+        ])->render();
+
+        $this->assertStringContainsString('This link expires in 120 minutes (15 Dec 2026 at 16:00 CAT) and can only be used once.', $text);
+        $this->assertStringContainsString($invite->url, $text);
+        $this->assertStringContainsString('Set your password to finish setting up your account:', $text);
+
+        $textWithoutExpiryLabel = view('emails.colleague-invite-text', [
+            'user' => $user,
+            'url' => $invite->url,
+            'expiresInMinutes' => $invite->expiresInMinutes,
+            'roleName' => $invite->roleName,
+            'invitedByName' => $invite->invitedByName,
+            'expiresAtLabel' => '',
+            'companyName' => $invite->companyName,
+            'supportEmail' => $invite->supportEmail,
+        ])->render();
+
+        $this->assertStringContainsString('This link expires in 120 minutes and can only be used once.', $textWithoutExpiryLabel);
 
         $this->assertStringContainsString("You're invited to ITES Reach", $html);
         $this->assertStringContainsString('Set my password', $html);

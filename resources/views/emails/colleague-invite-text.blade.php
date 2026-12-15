@@ -13,7 +13,11 @@ You have been invited as {{ $roleName }}. Set your password to finish setting up
 
 {{ $url }}
 
-This link expires in {{ $expiresInMinutes }} minutes@if ($expiresAtLabel) ({{ $expiresAtLabel }})@endif and can only be used once.
+@if ($expiresAtLabel)
+This link expires in {{ $expiresInMinutes }} minutes ({{ $expiresAtLabel }}) and can only be used once.
+@else
+This link expires in {{ $expiresInMinutes }} minutes and can only be used once.
+@endif
 
 Choose a strong password
 At least 10 characters, including upper and lower case letters and a number.
