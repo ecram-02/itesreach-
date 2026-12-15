@@ -32,36 +32,39 @@
         table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
         img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
         a { color: #2563eb; }
-        @media only screen and (max-width: 680px) {
-            .email-wrap { padding: 18px 10px !important; }
-            .email-header { padding: 22px 22px !important; }
-            .email-content { padding: 28px 22px 26px !important; }
-            .email-footer { padding: 18px 22px !important; }
-            .email-title { font-size: 24px !important; line-height: 1.25 !important; letter-spacing: -.4px !important; }
+        @media only screen and (max-width: 600px) {
+            .email-wrap { padding: 16px 10px !important; }
+            .email-header { padding: 14px 20px !important; }
+            .email-content { padding: 20px !important; }
+            .email-footer { padding: 13px 20px !important; }
+            .email-title { font-size: 19px !important; line-height: 1.3 !important; }
             .email-button { width: 100% !important; }
             .email-button-link { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; box-sizing: border-box !important; }
         }
     </style>
 </head>
-<body style="margin:0;padding:0;width:100%;background:#eef3f8;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;color:#172337;-webkit-font-smoothing:antialiased;">
+<body style="margin:0;padding:0;width:100%;background:#eef3f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;color:#334155;-webkit-font-smoothing:antialiased;">
     <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:#eef3f8;">
-        {{ $preheader }}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+        {{ $preheader }}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
     </div>
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef3f8" style="width:100%;background:#eef3f8;">
         <tr>
-            <td class="email-wrap" align="center" style="padding:32px 16px;">
-                <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #dce6f0;border-radius:16px;overflow:hidden;">
+            <td class="email-wrap" align="center" style="padding:28px 14px;">
+                <table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:520px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+                    <tr aria-hidden="true">
+                        <td bgcolor="#14b8a6" style="height:3px;background:#14b8a6;font-size:0;line-height:0;">&nbsp;</td>
+                    </tr>
                     <tr>
-                        <td class="email-header" bgcolor="#0b2b44" style="background:#0b2b44;padding:26px 34px;">
+                        <td class="email-header" bgcolor="#ffffff" style="background:#ffffff;padding:16px 24px;border-bottom:1px solid #eef2f7;">
                             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
-                                    <td style="width:4px;background:#14b8a6;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td>
-                                    <td style="padding-left:12px;">
-                                        <div style="font-size:22px;font-weight:800;letter-spacing:-.6px;line-height:1.1;color:#ffffff;">
-                                            ITES <span style="color:#7dd3c7;font-weight:500;">Reach</span>
+                                    <td width="30" height="30" bgcolor="#123b5d" style="width:30px;height:30px;background:#123b5d;border-radius:7px;text-align:center;vertical-align:middle;font-size:10px;font-weight:800;letter-spacing:.4px;line-height:30px;color:#ffffff;">IR</td>
+                                    <td style="padding-left:9px;">
+                                        <div style="font-size:14px;font-weight:800;letter-spacing:-.3px;line-height:1.2;color:#123b5d;">
+                                            ITES <span style="color:#2563eb;font-weight:500;">Reach</span>
                                         </div>
-                                        <div style="margin-top:5px;font-size:9px;font-weight:700;letter-spacing:1.8px;line-height:1.3;text-transform:uppercase;color:#8cabc3;">
+                                        <div style="margin-top:2px;font-size:7.5px;font-weight:700;letter-spacing:1.5px;line-height:1.2;text-transform:uppercase;color:#94a3b8;">
                                             Intelligent outreach
                                         </div>
                                     </td>
@@ -69,24 +72,19 @@
                             </table>
                         </td>
                     </tr>
-                    <tr aria-hidden="true">
-                        <td bgcolor="#14b8a6" style="height:4px;background:#14b8a6;font-size:0;line-height:0;">&nbsp;</td>
-                    </tr>
                     <tr>
-                        <td class="email-content" bgcolor="#ffffff" style="background:#ffffff;padding:36px 34px 30px;">
+                        <td class="email-content" bgcolor="#ffffff" style="background:#ffffff;padding:22px 24px 24px;">
                             {{ $slot }}
                         </td>
                     </tr>
                     <tr>
-                        <td class="email-footer" bgcolor="#f8fafc" style="background:#f8fafc;border-top:1px solid #e8eef5;padding:20px 34px;">
-                            <p style="margin:0 0 6px;font-size:11px;line-height:1.7;color:#8a98a9;">
-                                Sent by <strong style="color:#5d6e82;font-weight:600;">{{ $companyName }}</strong> through {{ $appName }}. This is an automated message; please do not reply.
-                            </p>
-                            @if ($supportEmail)
-                                <p style="margin:0;font-size:11px;line-height:1.7;color:#8a98a9;">
+                        <td class="email-footer" bgcolor="#fcfdff" style="background:#fcfdff;border-top:1px solid #eef2f7;padding:13px 24px;">
+                            <p style="margin:0;font-size:10.5px;line-height:1.6;color:#8a98a9;">
+                                Sent by <strong style="color:#64748b;font-weight:600;">{{ $companyName }}</strong> through {{ $appName }}. This is an automated message.
+                                @if ($supportEmail)
                                     Need help? <a href="mailto:{{ $supportEmail }}" style="color:#2563eb;text-decoration:none;">{{ $supportEmail }}</a>
-                                </p>
-                            @endif
+                                @endif
+                            </p>
                         </td>
                     </tr>
                 </table>
