@@ -36,8 +36,9 @@ class MailboxOnboardingTest extends TestCase
             ->get(route('email-accounts.index'))
             ->assertOk()
             ->assertSee('Finish setting up your mailbox.')
-            ->assertSee('Confirm your name')
-            ->assertSee('Step 1 of 3', false);
+            ->assertSee('Connect your mailbox')
+            ->assertSee('Step 1 of 3', false)
+            ->assertDontSee('Confirm your name');
     }
 
     public function test_connecting_the_first_mailbox_clears_the_setup_requirement_and_opens_the_dashboard(): void
@@ -51,19 +52,22 @@ class MailboxOnboardingTest extends TestCase
             ->assertSet('onboardingWizard', true)
             ->assertSet('showForm', true)
             ->assertSet('setupStep', 1)
-            ->assertSet('display_name', 'Outreach Officer')
-            ->assertSee('Confirm your name')
+            ->assertSet('email', 'officer@itesmw.com')
+            ->assertSee('Connect your mailbox')
+            ->assertSee('Mailbox email')
+            ->assertDontSee('Confirm your name')
             ->call('nextSetupStep')
             ->assertHasNoErrors()
             ->assertSet('setupStep', 2)
-            ->assertSee('Connect your mailbox')
-            ->assertSee('mail.ites.mw:587')
-            ->assertSee('mail.ites.mw:993')
-            ->set('mailbox_password', 'app-password-secret')
+            ->assertSee('Create an app password')
+            ->assertSee('Open webmail')
             ->call('nextSetupStep')
             ->assertHasNoErrors()
             ->assertSet('setupStep', 3)
-            ->assertSee('Add your email signature')
+            ->assertSee('Add your app password')
+            ->assertSee('Mailbox app password')
+            ->assertDontSee('Server settings are ready')
+            ->set('mailbox_password', 'app-password-secret')
             ->set('signature', "Outreach Officer\nITES Outreach")
             ->call('save')
             ->assertHasNoErrors()
@@ -84,7 +88,7 @@ class MailboxOnboardingTest extends TestCase
             ->assertOk();
     }
 
-    public function test_the_setup_wizard_does_not_prefill_a_name_guessed_from_the_email_address(): void
+    public function test_the_setup_wizard_starts_with_the_mailbox_and_skips_name_confirmation(): void
     {
         $this->configureMailServer();
 
@@ -100,14 +104,10 @@ class MailboxOnboardingTest extends TestCase
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
             ->assertSet('onboardingWizard', true)
-            ->assertSet('display_name', '')
-            ->assertSee('It must be your real name, not your email address.')
-            ->set('display_name', 'Real Colleague')
-            ->call('nextSetupStep')
-            ->assertHasNoErrors()
-            ->assertSet('setupStep', 2);
-
-        $this->assertSame('Real Colleague', $officer->fresh()->display_name);
+            ->assertSet('setupStep', 1)
+            ->assertSee('Mailbox email')
+            ->assertDontSee('Confirm your name')
+            ->assertDontSee('Your sender name');
     }
 
     public function test_the_setup_wizard_validates_each_step_before_moving_on(): void
@@ -118,30 +118,40 @@ class MailboxOnboardingTest extends TestCase
 
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
-            ->set('display_name', '')
+            ->set('email', '')
             ->call('nextSetupStep')
-            ->assertHasErrors('display_name')
+            ->assertHasErrors('email')
             ->assertSet('setupStep', 1)
-            ->set('display_name', 'officer@itesmw.com')
-            ->call('nextSetupStep')
-            ->assertHasErrors('display_name')
-            ->assertSet('setupStep', 1)
-            ->set('display_name', 'Outreach Officer')
+            ->set('email', 'officer@itesmw.com')
             ->call('nextSetupStep')
             ->assertHasNoErrors()
             ->assertSet('setupStep', 2)
+            ->call('nextSetupStep')
+            ->assertSet('setupStep', 3)
             ->set('mailbox_password', '')
-            ->call('nextSetupStep')
+            ->call('save')
             ->assertHasErrors('mailbox_password')
-            ->assertSet('setupStep', 2)
-            ->set('mailbox_password', 'app-password-secret')
-            ->call('nextSetupStep')
-            ->assertHasNoErrors()
             ->assertSet('setupStep', 3)
             ->call('previousSetupStep')
             ->assertSet('setupStep', 2)
             ->call('previousSetupStep')
             ->assertSet('setupStep', 1);
+    }
+
+    public function test_opening_webmail_advances_to_the_app_password_step(): void
+    {
+        $this->configureMailServer();
+
+        $officer = $this->officer();
+
+        Livewire::actingAs($officer)
+            ->test(EmailAccountsIndex::class)
+            ->call('nextSetupStep')
+            ->assertSet('setupStep', 2)
+            ->assertSee('Open webmail')
+            ->call('openWebmailSetup')
+            ->assertSet('setupStep', 3)
+            ->assertSee('Mailbox app password');
     }
 
     public function test_the_setup_wizard_loads_an_html_signature_file_and_previews_it(): void
@@ -155,9 +165,9 @@ class MailboxOnboardingTest extends TestCase
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
             ->call('nextSetupStep')
-            ->set('mailbox_password', 'app-password-secret')
             ->call('nextSetupStep')
             ->assertSet('setupStep', 3)
+            ->set('mailbox_password', 'app-password-secret')
             ->set('signatureFile', UploadedFile::fake()->createWithContent('signature.html', $html))
             ->call('loadSignatureFile')
             ->assertHasNoErrors()
@@ -182,8 +192,8 @@ class MailboxOnboardingTest extends TestCase
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
             ->call('nextSetupStep')
-            ->set('mailbox_password', 'app-password-secret')
             ->call('nextSetupStep')
+            ->set('mailbox_password', 'app-password-secret')
             ->set('signatureFile', UploadedFile::fake()->createWithContent('signature.pdf', '%PDF-1.4'))
             ->call('loadSignatureFile')
             ->assertHasErrors('signatureFile');
@@ -239,6 +249,7 @@ class MailboxOnboardingTest extends TestCase
     public function test_administrators_can_upload_and_remove_guide_images(): void
     {
         Storage::fake('public');
+        $this->configureMailServer();
 
         $admin = $this->admin();
         $file = UploadedFile::fake()->image('webmail-login.png', 800, 600);
@@ -263,6 +274,7 @@ class MailboxOnboardingTest extends TestCase
         Livewire::actingAs($officer)
             ->test(EmailAccountsIndex::class)
             ->call('nextSetupStep')
+            ->assertSet('setupStep', 2)
             ->assertSee($url);
 
         Livewire::actingAs($admin)
