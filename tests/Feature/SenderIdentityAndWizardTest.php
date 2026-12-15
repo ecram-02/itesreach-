@@ -408,9 +408,40 @@ CSV;
             ->call('downloadTemplate')
             ->assertFileDownloaded(
                 'ites-reach-contact-import-template.csv',
-                "\xEF\xBB\xBF\"Company name\",Email\n",
+                "\xEF\xBB\xBF\"Company name\",Email,Position,Phone,Country,Notes\n",
                 'text/csv; charset=UTF-8',
             );
+    }
+
+    public function test_contact_import_accepts_the_full_contact_template(): void
+    {
+        Storage::fake('local');
+
+        $manager = $this->userWithRole(RoleCatalogue::OUTREACH_MANAGER);
+
+        $csv = <<<'CSV'
+Company name,Email,Position,Phone,Country,Notes
+Full Template Ltd,full.template@example.test,Head Teacher,+265 991 000 000,Malawi,Met at the outreach event
+CSV;
+
+        Livewire::actingAs($manager)
+            ->test(ContactsIndex::class)
+            ->call('openImport')
+            ->set('importCategory', 'Schools – Blantyre')
+            ->set('importFile', UploadedFile::fake()->createWithContent('contacts.csv', $csv))
+            ->call('import')
+            ->assertHasNoErrors()
+            ->assertSet('importSummary.created', 1);
+
+        $this->assertDatabaseHas('contacts', [
+            'company' => 'Full Template Ltd',
+            'email' => 'full.template@example.test',
+            'position' => 'Head Teacher',
+            'phone' => '+265 991 000 000',
+            'country' => 'Malawi',
+            'notes' => 'Met at the outreach event',
+            'category' => 'Schools – Blantyre',
+        ]);
     }
 
     public function test_contact_import_accepts_the_simple_company_template(): void

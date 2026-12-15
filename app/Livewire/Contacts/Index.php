@@ -78,7 +78,7 @@ class Index extends Component
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['Company name', 'Email']);
+            fputcsv($handle, ['Company name', 'Email', 'Position', 'Phone', 'Country', 'Notes']);
             fclose($handle);
         }, 'ites-reach-contact-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
