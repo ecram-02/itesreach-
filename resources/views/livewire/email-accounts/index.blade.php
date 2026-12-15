@@ -536,7 +536,7 @@
                             </span>
                         </button>
                     @elseif ($setupStep === 2)
-                        <button type="button" class="button button-secondary" wire:click="nextSetupStep">
+                        <button type="button" class="button button-secondary wizard-skip-action" wire:click="nextSetupStep">
                             <x-icon name="check" :size="14" />
                             I have my app password
                         </button>
