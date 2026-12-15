@@ -289,11 +289,6 @@
                             </div>
                         </li>
                     </ol>
-
-                    <div class="alert alert-info" style="margin: 16px 0 0;">
-                        <x-icon name="info" :size="14" />
-                        <div>If your mail provider does not offer app passwords, use your normal mailbox password instead.</div>
-                    </div>
                 </div>
             @else
                 <div class="form-section" style="margin-top: 0; padding-top: 0; border-top: 0;">
