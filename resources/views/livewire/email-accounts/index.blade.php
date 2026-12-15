@@ -516,54 +516,56 @@
 
         <x-slot:footer>
             @if ($onboardingWizard)
-                @if ($setupStep > 1)
-                    <button type="button" class="button button-secondary" wire:click="previousSetupStep">
-                        <x-icon name="chevron-left" :size="14" />
-                        Back
-                    </button>
-                @endif
-
-                @if ($setupStep === 1)
-                    <button type="button" class="button button-primary" wire:click="nextSetupStep" wire:loading.attr="disabled" wire:target="nextSetupStep">
-                        <span wire:loading.remove wire:target="nextSetupStep" class="inline">
-                            Continue
-                            <x-icon name="chevron-right" :size="14" />
-                        </span>
-                        <span wire:loading wire:target="nextSetupStep" class="inline">
-                            <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
-                            Checking…
-                        </span>
-                    </button>
-                @elseif ($setupStep === 2)
-                    <button type="button" class="button button-secondary" wire:click="nextSetupStep">
-                        <x-icon name="check" :size="14" />
-                        I have my app password
-                    </button>
-
-                    @if ($webmailUrl)
-                        <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary"
-                            x-on:click="setTimeout(() => $wire.openWebmailSetup(), 400)">
-                            <x-icon name="external-link" :size="14" />
-                            Open webmail
-                        </a>
-                    @else
-                        <button type="button" class="button button-primary" wire:click="nextSetupStep">
-                            Continue
-                            <x-icon name="chevron-right" :size="14" />
+                <div class="wizard-footer-actions">
+                    @if ($setupStep > 1)
+                        <button type="button" class="button button-secondary" wire:click="previousSetupStep">
+                            <x-icon name="chevron-left" :size="14" />
+                            Back
                         </button>
                     @endif
-                @else
-                    <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" wire:target="save" @disabled(! $mailServerReady)>
-                        <span wire:loading.remove wire:target="save" class="inline">
+
+                    @if ($setupStep === 1)
+                        <button type="button" class="button button-primary" wire:click="nextSetupStep" wire:loading.attr="disabled" wire:target="nextSetupStep">
+                            <span wire:loading.remove wire:target="nextSetupStep" class="inline">
+                                Continue
+                                <x-icon name="chevron-right" :size="14" />
+                            </span>
+                            <span wire:loading wire:target="nextSetupStep" class="inline">
+                                <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
+                                Checking…
+                            </span>
+                        </button>
+                    @elseif ($setupStep === 2)
+                        <button type="button" class="button button-secondary" wire:click="nextSetupStep">
                             <x-icon name="check" :size="14" />
-                            Finish setup
-                        </span>
-                        <span wire:loading wire:target="save" class="inline">
-                            <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
-                            Saving…
-                        </span>
-                    </button>
-                @endif
+                            I have my app password
+                        </button>
+
+                        @if ($webmailUrl)
+                            <a href="{{ $webmailUrl }}" target="_blank" rel="noopener noreferrer" class="button button-primary"
+                                x-on:click="setTimeout(() => $wire.openWebmailSetup(), 400)">
+                                <x-icon name="external-link" :size="14" />
+                                Open webmail
+                            </a>
+                        @else
+                            <button type="button" class="button button-primary" wire:click="nextSetupStep">
+                                Continue
+                                <x-icon name="chevron-right" :size="14" />
+                            </button>
+                        @endif
+                    @else
+                        <button type="button" class="button button-primary" wire:click="save" wire:loading.attr="disabled" wire:target="save" @disabled(! $mailServerReady)>
+                            <span wire:loading.remove wire:target="save" class="inline">
+                                <x-icon name="check" :size="14" />
+                                Finish setup
+                            </span>
+                            <span wire:loading wire:target="save" class="inline">
+                                <span class="spinner" style="border-color:rgba(255,255,255,.45);border-top-color:#fff;"></span>
+                                Saving…
+                            </span>
+                        </button>
+                    @endif
+                </div>
             @else
                 <button type="button" class="button button-secondary" wire:click="closeForm">Cancel</button>
 
