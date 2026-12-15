@@ -405,6 +405,8 @@ CSV;
 
         Livewire::actingAs($manager)
             ->test(ContactsIndex::class)
+            ->assertSee('Download template')
+            ->assertDontSee('Import template')
             ->call('downloadTemplate')
             ->assertFileDownloaded(
                 'ites-reach-contact-import-template.csv',

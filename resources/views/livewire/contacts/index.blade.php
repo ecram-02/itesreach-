@@ -8,7 +8,7 @@
             @can('contacts.import')
                 <button type="button" class="button button-secondary" wire:click="downloadTemplate" wire:loading.attr="disabled" title="Download the CSV template for uploading contacts">
                     <x-icon name="download" :size="14" />
-                    Import template
+                    Download template
                 </button>
                 <button type="button" class="button button-secondary" wire:click="openImport">
                     <x-icon name="upload" :size="14" />
